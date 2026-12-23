@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zoho POS Item Scanner</title>
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="POS Scanner" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .scan-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #22c55e, #4ade80, #22c55e, transparent);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.85);
+      animation: scanMove 2s ease-in-out infinite;
+    }
+    @keyframes scanMove {
+      0%, 100% { top: 20%; opacity: 0.7; }
+      50% { top: 80%; opacity: 1; }
+    }
+    .tab-btn[aria-selected="true"] {
+      color: #1d4ed8;
+      border-bottom-color: #2563eb;
+      background-color: #eff6ff;
+    }
+    .toast-enter {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-14 gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">Zoho POS Item Scanner</h1>
+            <p class="text-[11px] text-slate-500 hidden sm:block leading-tight">Scan physical stock, edit GST &amp; pricing, export CSV or API payloads</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="beepToggleBtn" type="button" title="Toggle scan beep sound"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span class="hidden sm:inline">Sound On</span>
+          </button>
+          <button id="quickExportBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-sm">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export CSV</span>
+            <span id="headerQueueBadge" class="ml-0.5 px-1.5 py-0.2 rounded-full bg-white/20 text-[10px] font-bold">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex gap-1 -mb-px overflow-x-auto" role="tablist" aria-label="App sections">
+        <button class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition rounded-t-lg"
+          data-tab="scan" role="tab" aria-selected="true" type="button">
+          <i data-lucide="scan-line" class="w-4 h-4"></i>
+          <span>Scan &amp; Update</span>
+        </button>
+        <button class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition rounded-t-lg"
+          data-tab="catalog" role="tab" aria-selected="false" type="button">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>Catalog</span>
+          <span id="catalogCountBadge" class="text-[11px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">0</span>
+        </button>
+        <button class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition rounded-t-lg"
+          data-tab="export" role="tab" aria-selected="false" type="button">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Export &amp; API Sync</span>
+        </button>
+        <button class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition rounded-t-lg"
+          data-tab="settings" role="tab" aria-selected="false" type="button">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>Settings</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500">Scanned Items</p>
+          <p id="kpiTotalItems" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 mono">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500">Existing Updated</p>
+          <p id="kpiUpdatedItems" class="text-xl sm:text-2xl font-bold text-emerald-700 mt-0.5 mono">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500">New Items</p>
+          <p id="kpiNewItems" class="text-xl sm:text-2xl font-bold text-amber-700 mt-0.5 mono">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="package-plus" class="w-4 h-4"></i>
+        </div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-medium uppercase tracking-wider text-slate-500">Counted Units</p>
+          <p id="kpiTotalUnits" class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5 mono">0</p>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: SCAN & UPDATE -->
+    <section id="tab-scan" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Column: Scanner + Quick Test -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-4 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="barcode" class="w-4 h-4 text-blue-600"></i>
+                Barcode Scanner
+              </h2>
+              <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <label id="photoScanLabel" for="photoScanInput" title="Open native camera to snap a barcode photo (works offline / on content://)"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer transition">
+                  <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                  <span>Snap Photo</span>
+                  <input id="photoScanInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <button id="cameraToggleBtn" type="button"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 transition">
+                  <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                  <span id="cameraBtnText">Start Camera</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Camera Viewfinder -->
+            <div id="cameraPanel" class="hidden relative rounded-xl overflow-hidden bg-slate-950 aspect-[16/10] border border-slate-800">
+              <video id="cameraVideo" class="w-full h-full object-cover" autoplay playsinline muted></video>
+              <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div class="w-[78%] h-[58%] border-2 border-white/60 rounded-lg relative">
+                  <div class="scan-line"></div>
+                </div>
+              </div>
+              <div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 bg-slate-950/75 backdrop-blur-sm px-2.5 py-1.5 rounded-lg text-[11px] text-white">
+                <span id="cameraStatusText" class="truncate">Point camera at EAN/UPC barcode</span>
+                <button id="switchCameraBtn" type="button" class="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 transition shrink-0">Flip</button>
+              </div>
+            </div>
+
+            <div id="cameraNotice" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-2">
+              <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+              <span id="cameraNoticeText"></span>
+            </div>
+
+            <!-- Snap Photo Preview & Status -->
+            <div id="photoPreviewPanel" class="hidden rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex items-center gap-3">
+              <img id="photoPreviewImg" alt="Snapped barcode" class="w-16 h-16 rounded-md object-cover border border-slate-200 bg-white shrink-0" />
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <p id="photoStatusTitle" class="text-xs font-semibold text-slate-800 truncate">Analyzing photo...</p>
+                <p id="photoStatusSub" class="text-[11px] text-slate-500">Keep barcode flat, well-lit, and in focus.</p>
+              </div>
+              <button id="clearPhotoPreviewBtn" type="button" class="text-[11px] text-slate-400 hover:text-slate-700 font-medium shrink-0 px-1.5 py-1">Dismiss</button>
+            </div>
+
+            <!-- USB / Bluetooth / Manual Barcode Input -->
+            <form id="barcodeForm" class="space-y-2">
+              <label for="barcodeInput" class="block text-xs font-medium text-slate-600">
+                Scan with handheld USB/Bluetooth scanner or type EAN / UPC / SKU
+              </label>
+              <div class="flex gap-2">
+                <div class="relative flex-1">
+                  <input id="barcodeInput" type="text" autocomplete="off" placeholder="e.g. 8901491101837 or W12123450200"
+                    class="w-full pl-9 pr-3 py-2.5 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
+                  <i data-lucide="scan" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+                <button type="submit"
+                  class="px-4 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition shrink-0">
+                  Lookup
+                </button>
+              </div>
+            </form>
+
+            <!-- Scan Behavior Controls -->
+            <div class="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+              <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none py-1">
+                <input id="rapidCountToggle" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+                <span>Rapid count (+step on repeat)</span>
+              </label>
+              <div class="flex items-center justify-end gap-1.5 text-xs text-slate-700">
+                <span>Step:</span>
+                <input id="scanStepInput" type="number" min="0.01" step="any" value="1"
+                  class="w-16 px-2 py-1 text-xs mono border border-slate-300 rounded-md text-center focus:outline-none focus:ring-1 focus:ring-blue-500" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+              <input id="embeddedDecodeToggle" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Auto-decode Zoho embedded weight barcodes (prefix <span id="embeddedPrefixPreview" class="mono font-semibold text-slate-800">W12</span>)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+              <input id="autoLookupToggle" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Auto-lookup unknown barcodes online &amp; suggest Indian HSN / GST</span>
+            </label>
+
+            <!-- Quick Simulate Buttons -->
+            <div class="pt-3 border-t border-slate-100 space-y-2">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Quick test scans (no scanner needed)</p>
+              <div class="flex flex-wrap gap-1.5" id="sampleScanChips"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Active Item Editor -->
+        <div class="lg:col-span-7">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-slate-900">Item Details</h2>
+                <span id="editorModeBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Waiting for scan</span>
+                <span id="lookupStatusPill" class="hidden text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700"></span>
+              </div>
+              <button id="clearEditorBtn" type="button" class="text-xs text-slate-500 hover:text-slate-800 font-medium">Clear form</button>
+            </div>
+
+            <!-- Empty Prompt State -->
+            <div id="editorEmptyState" class="py-10 text-center space-y-2">
+              <div class="w-12 h-12 mx-auto rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                <i data-lucide="package-search" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-medium text-slate-800">Scan a barcode to load or create an item</p>
+              <p class="text-xs text-slate-500 max-w-sm mx-auto">
+                Existing items from your catalog open ready for stock and price updates. Unknown barcodes open a new Zoho POS item form automatically.
+              </p>
+            </div>
+
+            <!-- Item Edit / Create Form -->
+            <form id="itemForm" class="hidden pt-4 space-y-4">
+              <input type="hidden" id="editOriginalKey" />
+              <input type="hidden" id="editItemId" />
+              <input type="hidden" id="editIsNew" value="true" />
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fName">Item Name <span class="text-red-500">*</span></label>
+                  <input id="fName" type="text" required placeholder="e.g. Aashirvaad Whole Wheat Atta 5kg"
+                    class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fSku">SKU <span class="text-red-500">*</span></label>
+                  <input id="fSku" type="text" required placeholder="Unique SKU"
+                    class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fEan">EAN / Barcode</label>
+                  <div class="flex gap-1.5">
+                    <input id="fEan" type="text" placeholder="13-digit EAN"
+                      class="flex-1 min-w-0 px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <button id="manualLookupBtn" type="button" title="Search Open Food / Beauty / Products Facts"
+                      class="px-2.5 py-2 rounded-lg text-xs font-semibold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition shrink-0">
+                      Fetch
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fGroup">Category / Group</label>
+                  <input id="fGroup" type="text" placeholder="e.g. Staples, Dairy, Pharmacy"
+                    class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1" for="fUnit">Unit</label>
+                    <select id="fUnit" class="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="pcs">pcs</option>
+                      <option value="kg">kg</option>
+                      <option value="g">g</option>
+                      <option value="ltr">ltr</option>
+                      <option value="ml">ml</option>
+                      <option value="box">box</option>
+                      <option value="pack">pack</option>
+                      <option value="strip">strip</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1" for="fType">Item Type</label>
+                    <select id="fType" class="w-full px-2 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="inventory">inventory</option>
+                      <option value="sales_and_purchases">sales_and_purchases</option>
+                      <option value="sales">sales</option>
+                      <option value="purchases">purchases</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1" for="fRate">Sales Rate (₹)</label>
+                    <input id="fRate" type="number" step="0.01" min="0" placeholder="0.00"
+                      class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1" for="fPurchaseRate">Purchase Rate (₹)</label>
+                    <input id="fPurchaseRate" type="number" step="0.01" min="0" placeholder="0.00"
+                      class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1" for="fHsn">HSN / SAC</label>
+                    <input id="fHsn" type="text" placeholder="e.g. 1101"
+                      class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1" for="fTax">GST %</label>
+                    <select id="fTax" class="w-full px-2.5 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                      <option value="0">0% (Exempt)</option>
+                      <option value="5">5% GST</option>
+                      <option value="12">12% GST</option>
+                      <option value="18">18% GST</option>
+                      <option value="28">28% GST (legacy)</option>
+                      <option value="40">40% GST (Aerated / Sin)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Smart Indian HSN/GST Suggestion Banner -->
+                <div id="hsnSuggestionBox" class="hidden sm:col-span-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
+                    <span id="hsnSuggestionText" class="truncate">Suggested: HSN 1905 &bull; 18% GST</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button id="applyHsnSuggestionBtn" type="button" class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[11px] font-semibold hover:bg-indigo-700 transition">Apply</button>
+                    <span class="text-[10px] text-indigo-700/80">Verify</span>
+                  </div>
+                </div>
+
+                <!-- Stock Count Box -->
+                <div class="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1" for="fPrevStock">Current Zoho Stock</label>
+                    <input id="fPrevStock" type="number" readonly value="0"
+                      class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-200 bg-slate-100 text-slate-600" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-blue-700 mb-1" for="fNewStock">Counted / New Stock</label>
+                    <div class="flex items-center gap-1">
+                      <button id="qtyMinusBtn" type="button" class="w-9 h-9 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 shrink-0">−</button>
+                      <input id="fNewStock" type="number" step="any" min="0" value="1"
+                        class="w-full px-2 py-2 text-sm font-bold mono text-center rounded-lg border border-blue-400 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                      <button id="qtyPlusBtn" type="button" class="w-9 h-9 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 shrink-0">+</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1" for="fReorder">Reorder Level</label>
+                    <input id="fReorder" type="number" min="0" step="1" value="5"
+                      class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fVendor">Preferred Vendor</label>
+                  <input id="fVendor" type="text" placeholder="Supplier name"
+                    class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fUpc">UPC (12-digit, optional)</label>
+                  <input id="fUpc" type="text" placeholder="Optional UPC"
+                    class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <div class="flex gap-1.5">
+                  <button type="button" data-quick-add="5" class="quick-add-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">+5</button>
+                  <button type="button" data-quick-add="10" class="quick-add-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">+10</button>
+                  <button type="button" data-quick-add="12" class="quick-add-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">+12 (box)</button>
+                </div>
+                <button type="submit"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition shadow-sm">
+                  <i data-lucide="check" class="w-4 h-4"></i>
+                  Save to Scan Queue
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scanned Queue Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-sm font-semibold text-slate-900">Scanned Update Queue</h2>
+            <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+              <button type="button" data-qfilter="all" class="qfilter-btn px-2.5 py-1 rounded-md font-medium bg-white shadow-sm text-slate-900">All</button>
+              <button type="button" data-qfilter="updated" class="qfilter-btn px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">Updated</button>
+              <button type="button" data-qfilter="new" class="qfilter-btn px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900">New</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input id="queueSearchInput" type="search" placeholder="Search scanned items..."
+              class="flex-1 sm:w-56 px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="clearQueueBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 border border-red-200 transition shrink-0">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-4 py-2.5 font-semibold">Status</th>
+                <th class="px-4 py-2.5 font-semibold">Item / SKU</th>
+                <th class="px-4 py-2.5 font-semibold">EAN / HSN</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Rate (₹)</th>
+                <th class="px-4 py-2.5 font-semibold text-right">GST</th>
+                <th class="px-4 py-2.5 font-semibold text-center">Prev &rarr; Counted</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Delta</th>
+                <th class="px-4 py-2.5 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="queueTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+        <div id="queueEmptyState" class="py-10 text-center text-xs text-slate-500">
+          No items scanned yet. Use the barcode scanner, camera, or quick test scan buttons above to build your Zoho POS batch.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CATALOG -->
+    <section id="tab-catalog" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Zoho POS Master Catalog</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Currently showing <span id="catalogSourceLabel" class="font-medium text-amber-700">Sample demo catalog (8 items)</span>. Import your exported Zoho POS Items CSV to match real store barcodes.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer transition">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Import Zoho CSV</span>
+              <input id="csvImportInput" type="file" accept=".csv,text/csv" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="catalogSearchInput" type="search" placeholder="Search catalog by name, SKU, EAN, or category..."
+            class="flex-1 min-w-[220px] px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+              <tr>
+                <th class="px-3.5 py-2.5 font-semibold">Item Name</th>
+                <th class="px-3.5 py-2.5 font-semibold">SKU</th>
+                <th class="px-3.5 py-2.5 font-semibold">EAN</th>
+                <th class="px-3.5 py-2.5 font-semibold">Category</th>
+                <th class="px-3.5 py-2.5 font-semibold text-right">Rate (₹)</th>
+                <th class="px-3.5 py-2.5 font-semibold text-right">Stock</th>
+                <th class="px-3.5 py-2.5 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: EXPORT & API SYNC -->
+    <section id="tab-export" class="hidden space-y-4">
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-blue-900">
+        <i data-lucide="shield-check" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+        <p>
+          This preview runs in your browser without connecting directly to your private Zoho POS server. Download the UTF-8 CSV to import directly inside Zoho POS (<strong>Items &rarr; More &rarr; Import Items</strong>), or copy the official REST API JSON/cURL payload for your own OAuth backend.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- CSV Export Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">Export for Zoho POS CSV Import</h2>
+              <p class="text-xs text-slate-500">UTF-8 formatted columns matching Zoho POS Items fields</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-medium text-slate-700" for="exportScopeSelect">Items to include</label>
+            <select id="exportScopeSelect" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="all">All scanned items (New + Updated)</option>
+              <option value="updated">Updated existing items only</option>
+              <option value="new">New items only</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="downloadItemsCsvBtn" type="button"
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700 transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              Items Import CSV
+            </button>
+            <button id="downloadAdjCsvBtn" type="button"
+              class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 transition">
+              <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+              Stock Adjustment CSV
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
+            <p class="font-semibold text-slate-800">How to import into Zoho POS:</p>
+            <ol class="list-decimal list-inside space-y-1">
+              <li>Open <strong>Items</strong> module in Zoho POS and click <strong>More &rarr; Import Items</strong>.</li>
+              <li>Upload the downloaded <code class="mono bg-slate-100 px-1 rounded">.csv</code> file (UTF-8, comma delimiter).</li>
+              <li>For stock/price updates, select <strong>Overwrite</strong> under Duplicate Handling and map using <strong>SKU</strong> or <strong>EAN</strong>.</li>
+              <li>Review the preview screen and click <strong>Import</strong>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- JSON API Payload Card -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3 flex flex-col">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <i data-lucide="code-2" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900">Zoho POS API Payload</h2>
+                <p class="text-xs text-slate-500">POST / PUT <span class="mono">/inventory/v1/items</span></p>
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <button id="copyJsonBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 hover:bg-slate-50 text-slate-700 transition">Copy JSON</button>
+              <button id="copyCurlBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-200 hover:bg-slate-50 text-slate-700 transition">Copy cURL</button>
+            </div>
+          </div>
+
+          <pre id="apiPayloadPreview" class="flex-1 bg-slate-950 text-emerald-300 rounded-lg p-3 text-[11px] mono overflow-auto max-h-72 leading-relaxed"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Embedded Barcode Config -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Embedded Weight Barcode Rules</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Matches Zoho POS embedded barcode format (e.g., <span class="mono font-medium">W12123450200</span> &rarr; SKU <span class="mono">12345</span>, qty <span class="mono">2.00</span>).
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgPrefix">Prefix</label>
+              <input id="cfgPrefix" type="text" value="W12"
+                class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgSkuLen">SKU Length (chars)</label>
+              <input id="cfgSkuLen" type="number" min="1" max="12" value="5"
+                class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgValLen">Weight/Qty Digits</label>
+              <input id="cfgValLen" type="number" min="1" max="8" value="4"
+                class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgPrecision">Decimal Precision</label>
+              <input id="cfgPrecision" type="number" min="0" max="4" value="2"
+                class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+          <button id="saveSettingsBtn" type="button"
+            class="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-semibold hover:bg-blue-700 transition">
+            Save Settings
+          </button>
+        </div>
+
+        <!-- Zoho Org Metadata + Reset -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">API Snippet Settings &amp; Data</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Used only to format the sample cURL snippet on the Export tab.</p>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgOrgId">Zoho Organization ID</label>
+              <input id="cfgOrgId" type="text" placeholder="e.g. 60012345678"
+                class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgBaseUrl">API Base URL</label>
+              <select id="cfgBaseUrl" class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="https://api.zakya.com/inventory/v1">https://api.zakya.com/inventory/v1 (Zakya / Zoho POS Docs)</option>
+                <option value="https://www.zohoapis.in/inventory/v1">https://www.zohoapis.in/inventory/v1 (India DC)</option>
+                <option value="https://www.zohoapis.com/inventory/v1">https://www.zohoapis.com/inventory/v1 (US DC)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-500">Reset sample catalog and clear local queue</span>
+            <button id="resetDemoBtn" type="button"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-red-600 border border-red-200 hover:bg-red-50 transition">
+              Reset Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- In-page Confirmation Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Confirm action</h3>
+      <p id="confirmMessage" class="text-xs text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirmCancelBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50">Cancel</button>
+        <button id="confirmOkBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'zoho_pos_scanner_v1';
+
+      const SAMPLE_CATALOG = [
+        { item_id: '100001', name: 'Aashirvaad Superior MP Atta 5kg', sku: 'GRC-ATTA-5K', ean: '8901725121136', upc: '', group_name: 'Staples', unit: 'pack', item_type: 'inventory', rate: 275.00, purchase_rate: 238.00, hsn_or_sac: '1101', tax_percentage: 0, stock_on_hand: 24, reorder_level: 8, vendor_name: 'Malabar Distributors' },
+        { item_id: '100002', name: 'Tata Tea Gold 500g', sku: 'BEV-TTG-500', ean: '8901052002511', upc: '', group_name: 'Beverages', unit: 'pack', item_type: 'inventory', rate: 310.00, purchase_rate: 268.00, hsn_or_sac: '0902', tax_percentage: 5, stock_on_hand: 15, reorder_level: 6, vendor_name: 'Kerala Retail Supply' },
+        { item_id: '100003', name: 'Parle-G Gold Biscuits 100g', sku: 'SNK-PGG-100', ean: '8901719101014', upc: '', group_name: 'Snacks', unit: 'pack', item_type: 'inventory', rate: 10.00, purchase_rate: 8.20, hsn_or_sac: '1905', tax_percentage: 5, stock_on_hand: 80, reorder_level: 25, vendor_name: 'Malabar Distributors' },
+        { item_id: '100004', name: 'Milma Pasteurised Milk 500ml', sku: 'DRY-MLM-500', ean: '8906008810017', upc: '', group_name: 'Dairy', unit: 'pack', item_type: 'inventory', rate: 28.00, purchase_rate: 25.00, hsn_or_sac: '0401', tax_percentage: 0, stock_on_hand: 32, reorder_level: 15, vendor_name: 'Ernakulam Milk Co-op' },
+        { item_id: '100005', name: 'Dolo 650mg Strip (15 Tabs)', sku: 'PHM-DOLO-650', ean: '8904159301124', upc: '', group_name: 'Pharmacy', unit: 'strip', item_type: 'inventory', rate: 33.70, purchase_rate: 24.50, hsn_or_sac: '3004', tax_percentage: 12, stock_on_hand: 48, reorder_level: 15, vendor_name: 'Micro Labs Agency' },
+        { item_id: '100006', name: 'Basmati Rice Loose (Weighted)', sku: '12345', ean: '8901234123452', upc: '', group_name: 'Staples', unit: 'kg', item_type: 'inventory', rate: 118.00, purchase_rate: 94.00, hsn_or_sac: '1006', tax_percentage: 5, stock_on_hand: 40.5, reorder_level: 10, vendor_name: 'Grain Hub Kochi' },
+        { item_id: '100007', name: 'KPL Shudhi Coconut Oil 1L', sku: 'OIL-KPL-1L', ean: '8906010830010', upc: '', group_name: 'Cooking Oil', unit: 'ltr', item_type: 'inventory', rate: 245.00, purchase_rate: 215.00, hsn_or_sac: '1513', tax_percentage: 5, stock_on_hand: 19, reorder_level: 6, vendor_name: 'KPL Distributors' },
+        { item_id: '100008', name: 'Colgate Strong Teeth 200g', sku: 'PC-CLG-200', ean: '8901314010520', upc: '', group_name: 'Personal Care', unit: 'pcs', item_type: 'inventory', rate: 135.00, purchase_rate: 112.00, hsn_or_sac: '3306', tax_percentage: 5, stock_on_hand: 22, reorder_level: 10, vendor_name: 'Kerala Retail Supply' }
+      ];
+
+      const DEFAULT_SETTINGS = {
+        beep: true,
+        prefix: 'W12',
+        skuLen: 5,
+        valLen: 4,
+        precision: 2,
+        orgId: 'YOUR_ORG_ID',
+        baseUrl: 'https://api.zakya.com/inventory/v1'
+      };
+
+      const state = {
+        catalog: JSON.parse(JSON.stringify(SAMPLE_CATALOG)),
+        catalogIsSample: true,
+        queue: [],
+        settings: Object.assign({}, DEFAULT_SETTINGS),
+        qFilter: 'all',
+        qSearch: '',
+        cSearch: '',
+        activeTab: 'scan',
+        cameraStream: null,
+        cameraFacing: 'environment',
+        scanLoopId: null,
+        lastCamScanCode: '',
+        lastCamScanAt: 0,
+        pendingConfirm: null
+      };
+
+      // Load saved state safely
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.catalog) && parsed.catalog.length) {
+            state.catalog = parsed.catalog;
+            state.catalogIsSample = Boolean(parsed.catalogIsSample);
+          }
+          if (Array.isArray(parsed.queue)) state.queue = parsed.queue;
+          if (parsed.settings) state.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings);
+        }
+      } catch (err) {
+        // Ignore storage errors in restricted environments
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            catalog: state.catalog,
+            catalogIsSample: state.catalogIsSample,
+            queue: state.queue,
+            settings: state.settings
+          }));
+        } catch (err) {
+          // Ignore quota/sandbox errors
+        }
+      }
+
+      // Utility helpers
+      const $ = (id) => document.getElementById(id);
+      function escapeHtml(val) {
+        return String(val ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[ch]);
+      }
+      function fmtNum(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num)) return '0';
+        return Number.isInteger(num) ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+      }
+      function playBeep(kind) {
+        if (!state.settings.beep) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = kind === 'new' ? 660 : kind === 'err' ? 280 : 1040;
+          gain.gain.value = 0.08;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + (kind === 'err' ? 0.16 : 0.08));
+        } catch (e) {}
+      }
+      function showToast(msg, tone) {
+        const tones = {
+          success: 'bg-emerald-700 text-white border-emerald-800',
+          info: 'bg-slate-900 text-white border-slate-800',
+          warn: 'bg-amber-600 text-white border-amber-700',
+          error: 'bg-red-600 text-white border-red-700'
+        };
+        const el = document.createElement('div');
+        el.className = `toast-enter pointer-events-auto px-3.5 py-2.5 rounded-lg text-xs font-medium shadow-lg border ${tones[tone] || tones.info}`;
+        el.textContent = msg;
+        $('toastContainer').appendChild(el);
+        setTimeout(() => { el.remove(); }, 2800);
+      }
+      function openConfirm(title, message, onOk) {
+        $('confirmTitle').textContent = title;
+        $('confirmMessage').textContent = message;
+        state.pendingConfirm = onOk;
+        $('confirmModal').classList.remove('hidden');
+      }
+      function closeConfirm() {
+        state.pendingConfirm = null;
+        $('confirmModal').classList.add('hidden');
+      }
+
+      // Embedded barcode decoder
+      function decodeEmbeddedBarcode(code) {
+        if (!$('embeddedDecodeToggle').checked) return null;
+        const prefix = String(state.settings.prefix || '').trim();
+        const skuLen = Number(state.settings.skuLen) || 5;
+        const valLen = Number(state.settings.valLen) || 4;
+        const precision = Number(state.settings.precision) || 2;
+        if (!prefix || !code.startsWith(prefix)) return null;
+        const expectedLen = prefix.length + skuLen + valLen;
+        if (code.length !== expectedLen) return null;
+        const sku = code.slice(prefix.length, prefix.length + skuLen);
+        const rawVal = code.slice(prefix.length + skuLen, expectedLen);
+        if (!/^\d+$/.test(rawVal)) return null;
+        const qty = Number(rawVal) / Math.pow(10, precision);
+        return { sku, qty };
+      }
+
+      function findInCatalog(rawCode) {
+        const q = rawCode.trim().toLowerCase();
+        return state.catalog.find((item) =>
+          (item.ean && item.ean.toLowerCase() === q) ||
+          (item.sku && item.sku.toLowerCase() === q) ||
+          (item.upc && item.upc.toLowerCase() === q)
+        );
+      }
+      function findInQueue(rawCode) {
+        const q = rawCode.trim().toLowerCase();
+        return state.queue.find((item) =>
+          (item.ean && item.ean.toLowerCase() === q) ||
+          (item.sku && item.sku.toLowerCase() === q) ||
+          (item.upc && item.upc.toLowerCase() === q)
+        );
+      }
+
+      function populateEditor(data, isNew, modeLabel) {
+        $('editorEmptyState').classList.add('hidden');
+        $('itemForm').classList.remove('hidden');
+        $('editOriginalKey').value = data.sku || data.ean || '';
+        $('editItemId').value = data.item_id || '';
+        $('editIsNew').value = isNew ? 'true' : 'false';
+        $('fName').value = data.name || '';
+        $('fSku').value = data.sku || '';
+        $('fEan').value = data.ean || '';
+        $('fUpc').value = data.upc || '';
+        $('fGroup').value = data.group_name || '';
+        $('fUnit').value = data.unit || 'pcs';
+        $('fType').value = data.item_type || 'inventory';
+        $('fRate').value = data.rate !== undefined && data.rate !== '' ? Number(data.rate).toFixed(2) : '';
+        $('fPurchaseRate').value = data.purchase_rate !== undefined && data.purchase_rate !== '' ? Number(data.purchase_rate).toFixed(2) : '';
+        $('fHsn').value = data.hsn_or_sac || '';
+        $('fTax').value = String(data.tax_percentage ?? 0);
+        $('fPrevStock').value = fmtNum(data.stock_on_hand ?? 0);
+        $('fNewStock').value = fmtNum(data.new_stock ?? (Number(data.stock_on_hand || 0) + 1));
+        $('fReorder').value = fmtNum(data.reorder_level ?? 5);
+        $('fVendor').value = data.vendor_name || '';
+
+        const badge = $('editorModeBadge');
+        badge.textContent = modeLabel;
+        if (isNew) {
+          badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        } else {
+          badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        }
+        $('lookupStatusPill').classList.add('hidden');
+        updateHsnSuggestionUI(false);
+      }
+
+      function clearEditor() {
+        $('itemForm').reset();
+        $('editOriginalKey').value = '';
+        $('editItemId').value = '';
+        $('itemForm').classList.add('hidden');
+        $('editorEmptyState').classList.remove('hidden');
+        const badge = $('editorModeBadge');
+        badge.textContent = 'Waiting for scan';
+        badge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        $('lookupStatusPill').classList.add('hidden');
+        $('hsnSuggestionBox').classList.add('hidden');
+      }
+
+      function handleBarcodeScan(inputCode) {
+        const code = String(inputCode || '').trim();
+        if (!code) return;
+
+        const step = Math.max(0.01, Number($('scanStepInput').value) || 1);
+        const rapid = $('rapidCountToggle').checked;
+        const decoded = decodeEmbeddedBarcode(code);
+        const lookupCode = decoded ? decoded.sku : code;
+        const addQty = decoded ? decoded.qty : step;
+
+        // 1. Already in scanned queue?
+        const existingQ = findInQueue(lookupCode);
+        if (existingQ) {
+          if (rapid || decoded) {
+            existingQ.new_stock = Number((Number(existingQ.new_stock || 0) + addQty).toFixed(3));
+            existingQ.updated_at = new Date().toISOString();
+            saveState();
+            renderAll();
+            populateEditor(existingQ, existingQ.is_new, decoded ? `Weight +${fmtNum(addQty)} ${existingQ.unit}` : 'In Queue (+Count)');
+            playBeep(existingQ.is_new ? 'new' : 'ok');
+            showToast(`${existingQ.name}: count → ${fmtNum(existingQ.new_stock)} ${existingQ.unit}`, 'success');
+          } else {
+            populateEditor(existingQ, existingQ.is_new, 'Editing Queue Item');
+            playBeep('ok');
+          }
+          $('barcodeInput').value = '';
+          $('barcodeInput').focus();
+          return;
+        }
+
+        // 2. Match in Zoho catalog?
+        const catalogHit = findInCatalog(lookupCode);
+        if (catalogHit) {
+          const item = Object.assign({}, catalogHit, {
+            new_stock: Number((Number(catalogHit.stock_on_hand || 0) + addQty).toFixed(3)),
+            is_new: false,
+            updated_at: new Date().toISOString()
+          });
+          if (rapid || decoded) {
+            state.queue.unshift(item);
+            saveState();
+            renderAll();
+            showToast(decoded ? `Decoded ${code}: +${fmtNum(addQty)} ${item.unit} added` : `Matched ${item.name} (+${fmtNum(addQty)})`, 'success');
+          }
+          populateEditor(item, false, decoded ? `Embedded Match (+${fmtNum(addQty)})` : 'Existing Zoho Item');
+          playBeep('ok');
+        } else {
+          // 3. New unknown item
+          const isUpc = /^\d{12}$/.test(lookupCode);
+          const autoSku = decoded ? decoded.sku : `NEW-${lookupCode.slice(-6).toUpperCase()}`;
+          const draft = {
+            item_id: '',
+            name: '',
+            sku: autoSku,
+            ean: isUpc ? '' : lookupCode,
+            upc: isUpc ? lookupCode : '',
+            group_name: '',
+            unit: decoded ? 'kg' : 'pcs',
+            item_type: 'inventory',
+            rate: '',
+            purchase_rate: '',
+            hsn_or_sac: '',
+            tax_percentage: 5,
+            stock_on_hand: 0,
+            new_stock: addQty,
+            reorder_level: 5,
+            vendor_name: ''
+          };
+          populateEditor(draft, true, 'New Item — Auto-Lookup Active');
+          playBeep('new');
+          showToast(`New barcode ${lookupCode} — checking online DB...`, 'warn');
+          lookupBarcodeOnline(lookupCode);
+          setTimeout(() => { $('fName').focus(); }, 60);
+        }
+
+        $('barcodeInput').value = '';
+      }
+
+      // Smart Indian HSN / GST 2.0 suggestion dictionary (effective Sept 22, 2025)
+      const HSN_GST_RULES = [
+        { keywords: ['milk', 'fresh milk', 'uht milk', 'curd', 'lassi', 'buttermilk', 'milma', 'paneer', 'chena'], hsn: '0401', gst: 0, group: 'Dairy', unit: 'pack', label: 'Milk / Paneer (GST 2.0 Exempt)' },
+        { keywords: ['butter', 'ghee', 'cheese', 'dairy spread'], hsn: '0405', gst: 5, group: 'Dairy', unit: 'pack', label: 'Butter / Ghee / Cheese (GST 2.0)' },
+        { keywords: ['atta', 'wheat flour', 'maida', 'besan', 'flour'], hsn: '1101', gst: 0, group: 'Staples', unit: 'pack', label: 'Flour / Atta (Unbranded 0%; verify)' },
+        { keywords: ['rice', 'basmati', 'matta', 'poha', 'raw rice'], hsn: '1006', gst: 5, group: 'Staples', unit: 'kg', label: 'Pre-packed Rice' },
+        { keywords: ['sugar', 'jaggery'], hsn: '1701', gst: 5, group: 'Staples', unit: 'kg', label: 'Sugar' },
+        { keywords: ['salt', 'iodized'], hsn: '2501', gst: 0, group: 'Staples', unit: 'pack', label: 'Table Salt' },
+        { keywords: ['tea', 'chai', 'green tea', 'tata tea', 'kannan devan'], hsn: '0902', gst: 5, group: 'Beverages', unit: 'pack', label: 'Tea' },
+        { keywords: ['coffee', 'nescafe', 'bru', 'filter coffee'], hsn: '0901', gst: 5, group: 'Beverages', unit: 'pack', label: 'Coffee (verify instant slab)' },
+        { keywords: ['coconut oil', 'sunflower oil', 'cooking oil', 'mustard oil', 'olive oil', 'edible oil'], hsn: '1513', gst: 5, group: 'Cooking Oil', unit: 'ltr', label: 'Edible Oil' },
+        { keywords: ['spice', 'masala', 'chilli powder', 'turmeric', 'coriander', 'pepper', 'cardamom'], hsn: '0910', gst: 5, group: 'Spices', unit: 'pack', label: 'Spices / Masala' },
+        { keywords: ['biscuit', 'cookie', 'cracker', 'parle', 'britannia', 'oreo', 'rusk', 'cake', 'wafer'], hsn: '1905', gst: 5, group: 'Snacks', unit: 'pack', label: 'Biscuits / Bakery (GST 2.0)' },
+        { keywords: ['noodle', 'pasta', 'maggi', 'vermicelli', 'macaroni', 'yippee', 'cornflakes', 'cereal'], hsn: '1902', gst: 5, group: 'Instant Food', unit: 'pack', label: 'Noodles / Pasta / Cereals (GST 2.0)' },
+        { keywords: ['chips', 'namkeen', 'bhujia', 'mixture', 'murukku', 'lays', 'kurkure', 'snack'], hsn: '2106', gst: 5, group: 'Snacks', unit: 'pack', label: 'Namkeen / Packaged Snacks (GST 2.0)' },
+        { keywords: ['chocolate', 'cocoa', 'dairy milk', 'kitkat', 'candy', 'toffee'], hsn: '1806', gst: 5, group: 'Confectionery', unit: 'pcs', label: 'Chocolate (GST 2.0)' },
+        { keywords: ['juice', 'mango drink', 'frooti', 'maaza', 'real juice', 'tropicana', 'coconut water'], hsn: '2009', gst: 5, group: 'Beverages', unit: 'ltr', label: 'Fruit Juice (GST 2.0)' },
+        { keywords: ['cola', 'soda', 'soft drink', 'pepsi', 'coke', 'sprite', 'fanta', 'aerated', 'carbonated', 'energy drink'], hsn: '2202', gst: 40, group: 'Beverages', unit: 'ltr', label: 'Aerated / Caffeinated Drink (GST 2.0)' },
+        { keywords: ['water', 'mineral water', 'bisleri', 'kinley', 'aquafina'], hsn: '2201', gst: 18, group: 'Beverages', unit: 'ltr', label: 'Packaged Drinking Water' },
+        { keywords: ['honey', 'jam', 'sauce', 'ketchup', 'pickle', 'chutney', 'soup'], hsn: '2103', gst: 5, group: 'Condiments', unit: 'pack', label: 'Sauces / Jams / Pickles (GST 2.0)' },
+        { keywords: ['bathing soap', 'bath soap', 'toilet soap', 'soap bar', 'soap', 'body wash', 'lux', 'dove', 'lifebuoy', 'santoor', 'pears', 'cinthol', 'medimix', 'mysore sandal', 'dettol soap'], hsn: '3401', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Toilet / Bathing Soap (GST 2.0)' },
+        { keywords: ['detergent', 'washing powder', 'surf', 'ariel', 'tide', 'vim', 'dishwash', 'floor cleaner', 'harpic'], hsn: '3402', gst: 18, group: 'Household', unit: 'pack', label: 'Detergent / Dishwash' },
+        { keywords: ['toothpaste', 'colgate', 'pepsodent', 'sensodyne', 'toothbrush', 'oral', 'shaving cream'], hsn: '3306', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Toothpaste / Brush / Shaving (GST 2.0)' },
+        { keywords: ['shampoo', 'conditioner', 'hair oil', 'coconut hair', 'parachute'], hsn: '3305', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Shampoo / Hair Oil (GST 2.0)' },
+        { keywords: ['serum', 'lotion', 'cream', 'face wash', 'cosmetic', 'deodorant', 'perfume'], hsn: '3304', gst: 18, group: 'Personal Care', unit: 'pcs', label: 'Cosmetics / Skin Care (verify)' },
+        { keywords: ['thermometer', 'glucometer', 'diagnostic'], hsn: '9025', gst: 5, group: 'Pharmacy', unit: 'pcs', label: 'Diagnostic / Thermometer (GST 2.0)' },
+        { keywords: ['tablet', 'capsule', 'syrup', 'medicine', 'paracetamol', 'dolo', 'crocin', 'vitamin', 'pharma', 'ointment', 'drops'], hsn: '3004', gst: 12, group: 'Pharmacy', unit: 'strip', label: 'Medicines (verify 0% / 5% / 12%)' },
+        { keywords: ['sanitizer', 'antiseptic', 'savlon', 'bandage'], hsn: '3808', gst: 18, group: 'Pharmacy', unit: 'pcs', label: 'Antiseptic / First Aid' },
+        { keywords: ['diaper', 'pampers', 'huggies', 'baby napkin', 'napkin'], hsn: '9619', gst: 5, group: 'Baby & Hygiene', unit: 'pack', label: 'Baby Napkins / Clinical Diapers (GST 2.0)' },
+        { keywords: ['battery', 'cell', 'duracell', 'eveready'], hsn: '8506', gst: 18, group: 'Electronics', unit: 'pcs', label: 'Batteries' },
+        { keywords: ['notebook', 'exercise book', 'pencil', 'eraser', 'crayon', 'sharpener'], hsn: '4820', gst: 0, group: 'Stationery', unit: 'pcs', label: 'Notebooks / Pencils / Erasers (GST 2.0)' }
+      ];
+
+      let currentHsnSuggestion = null;
+      let lookupAbortSeq = 0;
+
+      function suggestIndianHsnGst(name, category) {
+        const hay = `${name || ''} ${category || ''}`.toLowerCase().trim();
+        if (!hay) return null;
+        for (const rule of HSN_GST_RULES) {
+          if (rule.keywords.some((kw) => hay.includes(kw))) {
+            return rule;
+          }
+        }
+        return null;
+      }
+
+      function updateHsnSuggestionUI(autoApplyIfEmpty) {
+        const name = $('fName').value.trim();
+        const cat = $('fGroup').value.trim();
+        const box = $('hsnSuggestionBox');
+        const rule = suggestIndianHsnGst(name, cat);
+        if (!rule) {
+          currentHsnSuggestion = null;
+          box.classList.add('hidden');
+          return;
+        }
+        currentHsnSuggestion = rule;
+        if (autoApplyIfEmpty && $('editIsNew').value === 'true') {
+          if (!$('fHsn').value.trim()) $('fHsn').value = rule.hsn;
+          $('fTax').value = String(rule.gst);
+          if (!$('fGroup').value.trim()) $('fGroup').value = rule.group;
+        }
+        $('hsnSuggestionText').textContent = `Suggested: HSN ${rule.hsn} • ${rule.gst}% GST (${rule.label})`;
+        box.classList.remove('hidden');
+      }
+
+      function inferUnitFromQuantityStr(qtyStr) {
+        const s = String(qtyStr || '').toLowerCase();
+        if (/\d*\.?\d+\s*(kg|kilo)/.test(s)) return 'kg';
+        if (/\d*\.?\d+\s*(g|gm|gram|grams)/.test(s)) return 'g';
+        if (/\d*\.?\d+\s*(l|ltr|litre|liter)/.test(s)) return 'ltr';
+        if (/\d*\.?\d+\s*(ml)/.test(s)) return 'ml';
+        if (/(box|carton)/.test(s)) return 'box';
+        if (/(pack|pouch|sachet)/.test(s)) return 'pack';
+        if (/(strip|tabs|tablets)/.test(s)) return 'strip';
+        return 'pcs';
+      }
+
+      async function lookupBarcodeOnline(barcode, forceOverride) {
+        if (!forceOverride && !$('autoLookupToggle').checked) return;
+        const cleanCode = String(barcode || '').trim();
+        if (!cleanCode) return;
+
+        const seq = ++lookupAbortSeq;
+        const pill = $('lookupStatusPill');
+        pill.textContent = 'Looking up online...';
+        pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700';
+        pill.classList.remove('hidden');
+
+        const fields = 'product_name,product_name_en,generic_name,abbreviated_product_name,brands,categories,quantity';
+        const endpoints = [
+          { name: 'Open Food Facts', url: `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=${fields}` },
+          { name: 'Open Beauty Facts', url: `https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=${fields}` },
+          { name: 'Open Products Facts', url: `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=${fields}` }
+        ];
+
+        let networkBlocked = false;
+        let sawHttpResponse = false;
+
+        for (const ep of endpoints) {
+          try {
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), 5500) : null;
+            const resp = await fetch(ep.url, {
+              method: 'GET',
+              mode: 'cors',
+              signal: controller ? controller.signal : undefined
+            });
+            if (timer) clearTimeout(timer);
+            if (seq !== lookupAbortSeq) return;
+            sawHttpResponse = true;
+            if (!resp.ok) continue;
+
+            const data = await resp.json();
+            const p = data && data.product;
+            const rawName = p ? (p.product_name || p.product_name_en || p.generic_name || p.abbreviated_product_name || '') : '';
+            const rawBrand = p && p.brands ? String(p.brands).split(',')[0].trim() : '';
+
+            if (data && data.status === 1 && (rawName || rawBrand)) {
+              const parts = [];
+              if (rawBrand && !rawName.toLowerCase().includes(rawBrand.toLowerCase())) {
+                parts.push(rawBrand);
+              }
+              if (rawName) parts.push(rawName.trim());
+              if (p.quantity && !parts.join(' ').toLowerCase().includes(String(p.quantity).toLowerCase())) {
+                parts.push(String(p.quantity).trim());
+              }
+              const fullName = parts.join(' ').trim();
+              const cat = p.categories ? String(p.categories).split(',')[0].replace(/^[a-z]{2}:/, '').trim() : '';
+              const unit = inferUnitFromQuantityStr((p.quantity || '') + ' ' + fullName);
+
+              const activeBarcode = $('fEan').value.trim() || $('fUpc').value.trim();
+              if (forceOverride || ($('editIsNew').value === 'true' && activeBarcode === cleanCode)) {
+                if (forceOverride || !$('fName').value.trim()) $('fName').value = fullName;
+                if ((forceOverride || !$('fGroup').value.trim()) && cat) $('fGroup').value = cat;
+                $('fUnit').value = unit;
+                updateHsnSuggestionUI(true);
+                pill.textContent = `Auto-filled (${ep.name})`;
+                pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+                showToast(`Found "${fullName}" + GST 2.0 suggestion`, 'success');
+              }
+              return;
+            }
+          } catch (err) {
+            networkBlocked = true;
+          }
+        }
+
+        if (seq !== lookupAbortSeq) return;
+        if (!sawHttpResponse && networkBlocked) {
+          pill.textContent = 'Lookup blocked/offline — type name for HSN/GST';
+          pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-800';
+          showToast('Online lookup unreachable (offline or CORS blocked).', 'warn');
+        } else {
+          pill.textContent = 'Barcode not found online — type name for HSN/GST';
+          pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        }
+      }
+
+            // Camera BarcodeDetector
+      async function stopCamera() {
+        if (state.scanLoopId) {
+          clearInterval(state.scanLoopId);
+          state.scanLoopId = null;
+        }
+        if (state.cameraStream) {
+          state.cameraStream.getTracks().forEach((t) => t.stop());
+          state.cameraStream = null;
+        }
+        $('cameraPanel').classList.add('hidden');
+        $('cameraBtnText').textContent = 'Start Camera';
+      }
+
+      async function startCamera() {
+        $('cameraNotice').classList.add('hidden');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          $('cameraNoticeText').textContent = 'Camera access is not available in this browser view. Use a USB/Bluetooth scanner, type a barcode, or click the Quick test scans below.';
+          $('cameraNotice').classList.remove('hidden');
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.cameraFacing, width: { ideal: 1280 }, height: { ideal: 720 } }
+          });
+          state.cameraStream = stream;
+          const video = $('cameraVideo');
+          video.srcObject = stream;
+          $('cameraPanel').classList.remove('hidden');
+          $('cameraBtnText').textContent = 'Stop Camera';
+
+          if ('BarcodeDetector' in window) {
+            const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
+            $('cameraStatusText').textContent = 'Live scanner active — hold barcode inside frame';
+            state.scanLoopId = setInterval(async () => {
+              if (!state.cameraStream || video.readyState < 2) return;
+              try {
+                const codes = await detector.detect(video);
+                if (codes && codes.length) {
+                  const val = codes[0].rawValue;
+                  const now = Date.now();
+                  if (val && (val !== state.lastCamScanCode || now - state.lastCamScanAt > 1800)) {
+                    state.lastCamScanCode = val;
+                    state.lastCamScanAt = now;
+                    handleBarcodeScan(val);
+                  }
+                }
+              } catch (e) {}
+            }, 350);
+          } else {
+            $('cameraStatusText').textContent = 'Camera active (auto-decode requires Chrome/Edge BarcodeDetector)';
+            $('cameraNoticeText').textContent = 'Your browser does not support built-in BarcodeDetector. You can still use a USB/Bluetooth scanner or manual barcode entry.';
+            $('cameraNotice').classList.remove('hidden');
+          }
+        } catch (err) {
+          const isLocalUri = location.protocol === 'content:' || location.protocol === 'file:';
+          $('cameraNoticeText').textContent = isLocalUri
+            ? 'Live video is blocked on local phone files (content:// or file://). Tap the green Snap Photo button above to scan using your phone camera instead.'
+            : 'Could not access live camera (permission denied or blocked). Tap Snap Photo above, use a handheld scanner, or try Quick test scans.';
+          $('cameraNotice').classList.remove('hidden');
+        }
+      }
+
+      // Rendering functions
+      function renderSampleChips() {
+        const chips = [
+          { label: 'Tata Tea (Match)', code: '8901052002511' },
+          { label: 'Dolo 650 (Match)', code: '8904159301124' },
+          { label: 'Atta 5kg (Match)', code: '8901725121136' },
+          { label: 'Rice 2kg (W12)', code: 'W12123450200' },
+          { label: 'Unknown Item (New)', code: '8909998887776' }
+        ];
+        $('sampleScanChips').innerHTML = chips.map((c) =>
+          `<button type="button" data-sim-code="${escapeHtml(c.code)}" class="sim-chip px-2.5 py-1 rounded-full text-[11px] font-medium border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-slate-700 transition">${escapeHtml(c.label)}</button>`
+        ).join('');
+        document.querySelectorAll('.sim-chip').forEach((btn) => {
+          btn.addEventListener('click', () => handleBarcodeScan(btn.dataset.simCode));
+        });
+      }
+
+      function renderKPIs() {
+        const total = state.queue.length;
+        const newCount = state.queue.filter((i) => i.is_new).length;
+        const updatedCount = total - newCount;
+        const units = state.queue.reduce((sum, i) => sum + (Number(i.new_stock) || 0), 0);
+        $('kpiTotalItems').textContent = String(total);
+        $('kpiUpdatedItems').textContent = String(updatedCount);
+        $('kpiNewItems').textContent = String(newCount);
+        $('kpiTotalUnits').textContent = fmtNum(units);
+        $('headerQueueBadge').textContent = String(total);
+        $('catalogCountBadge').textContent = String(state.catalog.length);
+      }
+
+      function getFilteredQueue() {
+        const s = state.qSearch.trim().toLowerCase();
+        return state.queue.filter((item) => {
+          if (state.qFilter === 'new' && !item.is_new) return false;
+          if (state.qFilter === 'updated' && item.is_new) return false;
+          if (!s) return true;
+          return (item.name || '').toLowerCase().includes(s) ||
+                 (item.sku || '').toLowerCase().includes(s) ||
+                 (item.ean || '').toLowerCase().includes(s) ||
+                 (item.group_name || '').toLowerCase().includes(s);
+        });
+      }
+
+      function renderQueue() {
+        const rows = getFilteredQueue();
+        const body = $('queueTableBody');
+        $('queueEmptyState').classList.toggle('hidden', rows.length > 0);
+        body.innerHTML = rows.map((item) => {
+          const prev = Number(item.stock_on_hand || 0);
+          const next = Number(item.new_stock || 0);
+          const delta = Number((next - prev).toFixed(3));
+          const deltaCls = delta > 0 ? 'text-emerald-700' : delta < 0 ? 'text-red-600' : 'text-slate-500';
+          const badge = item.is_new
+            ? '<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">New</span>'
+            : '<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">Updated</span>';
+          const key = escapeHtml(item.sku || item.ean);
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="px-4 py-2.5">${badge}</td>
+              <td class="px-4 py-2.5">
+                <div class="font-semibold text-slate-900">${escapeHtml(item.name || 'Unnamed Item')}</div>
+                <div class="text-[11px] text-slate-500 mono">${escapeHtml(item.sku)} ${item.group_name ? '&bull; ' + escapeHtml(item.group_name) : ''}</div>
+              </td>
+              <td class="px-4 py-2.5 mono text-[11px] text-slate-600">
+                <div>${escapeHtml(item.ean || item.upc || '—')}</div>
+                <div class="text-slate-400">HSN: ${escapeHtml(item.hsn_or_sac || '—')}</div>
+              </td>
+              <td class="px-4 py-2.5 text-right mono font-medium text-slate-800">${Number(item.rate || 0).toFixed(2)}</td>
+              <td class="px-4 py-2.5 text-right mono text-slate-600">${escapeHtml(item.tax_percentage ?? 0)}%</td>
+              <td class="px-4 py-2.5">
+                <div class="flex items-center justify-center gap-1.5">
+                  <span class="text-[11px] text-slate-400 mono">${fmtNum(prev)}</span>
+                  <span class="text-slate-300">&rarr;</span>
+                  <button type="button" data-qact="dec" data-qkey="${key}" class="w-6 h-6 rounded border border-slate-200 hover:bg-slate-100 font-bold text-slate-700 leading-none">−</button>
+                  <span class="min-w-[2.2rem] text-center font-bold mono text-slate-900">${fmtNum(next)}</span>
+                  <button type="button" data-qact="inc" data-qkey="${key}" class="w-6 h-6 rounded border border-slate-200 hover:bg-slate-100 font-bold text-slate-700 leading-none">+</button>
+                </div>
+              </td>
+              <td class="px-4 py-2.5 text-right mono font-semibold ${deltaCls}">${delta > 0 ? '+' : ''}${fmtNum(delta)}</td>
+              <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                <button type="button" data-qact="edit" data-qkey="${key}" class="text-xs font-medium text-blue-600 hover:text-blue-800 mr-2">Edit</button>
+                <button type="button" data-qact="del" data-qkey="${key}" class="text-xs font-medium text-red-600 hover:text-red-800">Remove</button>
+              </td>
+            </tr>`;
+        }).join('');
+      }
+
+      function renderCatalog() {
+        $('catalogSourceLabel').textContent = state.catalogIsSample
+          ? `Sample demo catalog (${state.catalog.length} items)`
+          : `Imported store catalog (${state.catalog.length} items)`;
+        $('catalogSourceLabel').className = state.catalogIsSample ? 'font-medium text-amber-700' : 'font-medium text-emerald-700';
+
+        const s = state.cSearch.trim().toLowerCase();
+        const filtered = state.catalog.filter((i) => {
+          if (!s) return true;
+          return (i.name || '').toLowerCase().includes(s) ||
+                 (i.sku || '').toLowerCase().includes(s) ||
+                 (i.ean || '').toLowerCase().includes(s) ||
+                 (i.group_name || '').toLowerCase().includes(s);
+        });
+        $('catalogTableBody').innerHTML = filtered.map((item) => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-3.5 py-2.5 font-medium text-slate-900">${escapeHtml(item.name)}</td>
+            <td class="px-3.5 py-2.5 mono text-[11px] text-slate-600">${escapeHtml(item.sku)}</td>
+            <td class="px-3.5 py-2.5 mono text-[11px] text-slate-600">${escapeHtml(item.ean || item.upc || '—')}</td>
+            <td class="px-3.5 py-2.5 text-slate-600">${escapeHtml(item.group_name || '—')}</td>
+            <td class="px-3.5 py-2.5 text-right mono">${Number(item.rate || 0).toFixed(2)}</td>
+            <td class="px-3.5 py-2.5 text-right mono">${fmtNum(item.stock_on_hand || 0)} ${escapeHtml(item.unit || '')}</td>
+            <td class="px-3.5 py-2.5 text-right">
+              <button type="button" data-cat-scan="${escapeHtml(item.ean || item.sku)}" class="cat-scan-btn px-2.5 py-1 rounded-md text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition">Scan +1</button>
+            </td>
+          </tr>`).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-xs text-slate-500">No catalog items match your search.</td></tr>`;
+
+        document.querySelectorAll('.cat-scan-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            switchTab('scan');
+            handleBarcodeScan(btn.dataset.catScan);
+          });
+        });
+      }
+
+      function getScopedExportItems() {
+        const scope = $('exportScopeSelect').value;
+        if (scope === 'new') return state.queue.filter((i) => i.is_new);
+        if (scope === 'updated') return state.queue.filter((i) => !i.is_new);
+        return state.queue.slice();
+      }
+
+      function buildApiPayloadObjects(items) {
+        return items.map((item) => {
+          const payload = {
+            name: item.name,
+            sku: item.sku,
+            ean: item.ean || undefined,
+            upc: item.upc || undefined,
+            unit: item.unit || 'pcs',
+            item_type: item.item_type || 'inventory',
+            group_name: item.group_name || undefined,
+            rate: Number(item.rate || 0),
+            purchase_rate: Number(item.purchase_rate || 0),
+            reorder_level: Number(item.reorder_level || 0),
+            initial_stock: item.is_new ? Number(item.new_stock || 0) : undefined,
+            stock_on_hand: !item.is_new ? Number(item.new_stock || 0) : undefined,
+            vendor_name: item.vendor_name || undefined,
+            hsn_or_sac: item.hsn_or_sac || undefined,
+            is_taxable: Number(item.tax_percentage || 0) > 0,
+            tax_percentage: Number(item.tax_percentage || 0)
+          };
+          Object.keys(payload).forEach((k) => { if (payload[k] === undefined) delete payload[k]; });
+          return {
+            method: item.is_new ? 'POST' : 'PUT',
+            endpoint: item.is_new
+              ? `/inventory/v1/items?organization_id=${state.settings.orgId || 'YOUR_ORG_ID'}`
+              : `/inventory/v1/items/${item.item_id || '{item_id}'}?organization_id=${state.settings.orgId || 'YOUR_ORG_ID'}`,
+            body: payload
+          };
+        });
+      }
+
+      function renderExportPreview() {
+        const items = getScopedExportItems();
+        if (!items.length) {
+          $('apiPayloadPreview').textContent = '// Scan at least 1 item to preview Zoho POS API payloads.';
+          return;
+        }
+        $('apiPayloadPreview').textContent = JSON.stringify(buildApiPayloadObjects(items), null, 2);
+      }
+
+      function renderAll() {
+        $('embeddedPrefixPreview').textContent = state.settings.prefix || 'W12';
+        renderKPIs();
+        renderQueue();
+        renderCatalog();
+        renderExportPreview();
+      }
+
+      // CSV helpers
+      function csvCell(val) {
+        const s = String(val ?? '');
+        return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      }
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      function exportItemsCsv() {
+        const items = getScopedExportItems();
+        if (!items.length) {
+          showToast('No scanned items to export yet.', 'warn');
+          return;
+        }
+        const headers = [
+          'Item Name', 'SKU', 'EAN', 'UPC', 'Item Type', 'Unit', 'Group Name',
+          'Rate', 'Purchase Rate', 'Opening Stock', 'Stock On Hand', 'Reorder Level',
+          'HSN/SAC', 'Tax Percentage', 'Taxable', 'Vendor Name'
+        ];
+        const rows = items.map((i) => [
+          i.name, i.sku, i.ean, i.upc, i.item_type || 'inventory', i.unit || 'pcs', i.group_name,
+          Number(i.rate || 0).toFixed(2), Number(i.purchase_rate || 0).toFixed(2),
+          i.is_new ? fmtNum(i.new_stock) : '', fmtNum(i.new_stock), fmtNum(i.reorder_level || 0),
+          i.hsn_or_sac, i.tax_percentage ?? 0, Number(i.tax_percentage || 0) > 0 ? 'true' : 'false', i.vendor_name
+        ].map(csvCell).join(','));
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const date = new Date().toISOString().slice(0, 10);
+        downloadFile(`zoho_pos_items_${date}.csv`, csv, 'text/csv;charset=utf-8;');
+        showToast(`Exported ${items.length} item(s) to Zoho POS CSV`, 'success');
+      }
+      function exportAdjustmentCsv() {
+        const items = getScopedExportItems();
+        if (!items.length) {
+          showToast('No scanned items to export yet.', 'warn');
+          return;
+        }
+        const headers = ['Date', 'SKU', 'Item Name', 'EAN', 'Current Quantity', 'New Quantity on Hand', 'Quantity Adjusted', 'Reason'];
+        const date = new Date().toISOString().slice(0, 10);
+        const rows = items.map((i) => {
+          const prev = Number(i.stock_on_hand || 0);
+          const next = Number(i.new_stock || 0);
+          const adj = Number((next - prev).toFixed(3));
+          return [date, i.sku, i.name, i.ean, fmtNum(prev), fmtNum(next), fmtNum(adj), i.is_new ? 'Initial Physical Count' : 'Physical Stocktake'].map(csvCell).join(',');
+        });
+        const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+        downloadFile(`zoho_pos_stock_adjustment_${date}.csv`, csv, 'text/csv;charset=utf-8;');
+        showToast(`Exported stock adjustment for ${items.length} item(s)`, 'success');
+      }
+
+      // Simple RFC-compliant CSV parser for importing Zoho POS exports
+      function parseCsv(text) {
+        const rows = [];
+        let row = [], cell = '', inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i], next = text[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') { cell += '"'; i++; }
+            else if (ch === '"') { inQuotes = false; }
+            else { cell += ch; }
+          } else {
+            if (ch === '"') { inQuotes = true; }
+            else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+            else if (ch === '\n' || ch === '\r') {
+              if (ch === '\r' && next === '\n') i++;
+              row.push(cell.trim());
+              if (row.some((c) => c !== '')) rows.push(row);
+              row = []; cell = '';
+            } else { cell += ch; }
+          }
+        }
+        row.push(cell.trim());
+        if (row.some((c) => c !== '')) rows.push(row);
+        return rows;
+      }
+
+      function copyText(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (e) {
+          showToast('Copy failed — please select and copy manually.', 'error');
+        }
+        ta.remove();
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        ['scan', 'catalog', 'export', 'settings'].forEach((t) => {
+          $(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        });
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === tabName ? 'true' : 'false');
+        });
+        if (tabName === 'export') renderExportPreview();
+        if (tabName !== 'scan' && state.cameraStream) stopCamera();
+      }
+
+      // Wire events
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      $('beepToggleBtn').addEventListener('click', () => {
+        state.settings.beep = !state.settings.beep;
+        saveState();
+        updateBeepBtn();
+      });
+      function updateBeepBtn() {
+        const btn = $('beepToggleBtn');
+        btn.innerHTML = state.settings.beep
+          ? '<i data-lucide="volume-2" class="w-3.5 h-3.5 text-emerald-600"></i><span class="hidden sm:inline">Sound On</span>'
+          : '<i data-lucide="volume-x" class="w-3.5 h-3.5 text-slate-400"></i><span class="hidden sm:inline">Muted</span>';
+        if (window.lucide) lucide.createIcons();
+      }
+
+      $('quickExportBtn').addEventListener('click', () => {
+        if (!state.queue.length) {
+          switchTab('export');
+          showToast('Scan items first, then export your Zoho POS CSV.', 'info');
+        } else {
+          exportItemsCsv();
+        }
+      });
+
+      $('cameraToggleBtn').addEventListener('click', () => {
+        if (state.cameraStream) stopCamera();
+        else startCamera();
+      });
+      $('switchCameraBtn').addEventListener('click', async () => {
+        state.cameraFacing = state.cameraFacing === 'environment' ? 'user' : 'environment';
+        await stopCamera();
+        startCamera();
+      });
+
+      $('barcodeForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleBarcodeScan($('barcodeInput').value);
+      });
+
+      $('clearEditorBtn').addEventListener('click', clearEditor);
+
+      $('qtyMinusBtn').addEventListener('click', () => {
+        const v = Math.max(0, Number($('fNewStock').value || 0) - 1);
+        $('fNewStock').value = fmtNum(v);
+      });
+      $('qtyPlusBtn').addEventListener('click', () => {
+        const v = Number($('fNewStock').value || 0) + 1;
+        $('fNewStock').value = fmtNum(v);
+      });
+      document.querySelectorAll('.quick-add-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const add = Number(btn.dataset.quickAdd) || 1;
+          $('fNewStock').value = fmtNum(Number($('fNewStock').value || 0) + add);
+        });
+      });
+
+      $('itemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const isNew = $('editIsNew').value === 'true';
+        const item = {
+          item_id: $('editItemId').value || '',
+          name: $('fName').value.trim(),
+          sku: $('fSku').value.trim(),
+          ean: $('fEan').value.trim(),
+          upc: $('fUpc').value.trim(),
+          group_name: $('fGroup').value.trim(),
+          unit: $('fUnit').value,
+          item_type: $('fType').value,
+          rate: Number($('fRate').value || 0),
+          purchase_rate: Number($('fPurchaseRate').value || 0),
+          hsn_or_sac: $('fHsn').value.trim(),
+          tax_percentage: Number($('fTax').value || 0),
+          stock_on_hand: Number($('fPrevStock').value || 0),
+          new_stock: Number($('fNewStock').value || 0),
+          reorder_level: Number($('fReorder').value || 0),
+          vendor_name: $('fVendor').value.trim(),
+          is_new: isNew,
+          updated_at: new Date().toISOString()
+        };
+        const origKey = ($('editOriginalKey').value || '').toLowerCase();
+        const idx = state.queue.findIndex((i) =>
+          (origKey && (i.sku.toLowerCase() === origKey || (i.ean || '').toLowerCase() === origKey)) ||
+          (i.sku.toLowerCase() === item.sku.toLowerCase())
+        );
+        if (idx >= 0) {
+          state.queue[idx] = item;
+        } else {
+          state.queue.unshift(item);
+        }
+        saveState();
+        renderAll();
+        showToast(`Saved "${item.name}" to Zoho POS queue`, 'success');
+        $('barcodeInput').focus();
+      });
+
+      // Queue table actions via delegation
+      $('queueTableBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-qact]');
+        if (!btn) return;
+        const key = (btn.dataset.qkey || '').toLowerCase();
+        const act = btn.dataset.qact;
+        const idx = state.queue.findIndex((i) => (i.sku || i.ean || '').toLowerCase() === key);
+        if (idx < 0) return;
+        const item = state.queue[idx];
+        if (act === 'inc') {
+          item.new_stock = Number((Number(item.new_stock || 0) + 1).toFixed(3));
+        } else if (act === 'dec') {
+          item.new_stock = Math.max(0, Number((Number(item.new_stock || 0) - 1).toFixed(3)));
+        } else if (act === 'edit') {
+          populateEditor(item, item.is_new, item.is_new ? 'Editing New Item' : 'Editing Updated Item');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        } else if (act === 'del') {
+          state.queue.splice(idx, 1);
+          showToast(`Removed ${item.name} from queue`, 'info');
+        }
+        saveState();
+        renderAll();
+      });
+
+      document.querySelectorAll('.qfilter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.qFilter = btn.dataset.qfilter;
+          document.querySelectorAll('.qfilter-btn').forEach((b) => {
+            const active = b.dataset.qfilter === state.qFilter;
+            b.className = active
+              ? 'qfilter-btn px-2.5 py-1 rounded-md font-medium bg-white shadow-sm text-slate-900'
+              : 'qfilter-btn px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+          });
+          renderQueue();
+        });
+      });
+
+      $('queueSearchInput').addEventListener('input', (e) => {
+        state.qSearch = e.target.value;
+        renderQueue();
+      });
+      $('catalogSearchInput').addEventListener('input', (e) => {
+        state.cSearch = e.target.value;
+        renderCatalog();
+      });
+
+      $('clearQueueBtn').addEventListener('click', () => {
+        if (!state.queue.length) return;
+        openConfirm('Clear Scan Queue?', `Remove all ${state.queue.length} scanned items from your current batch?`, () => {
+          state.queue = [];
+          saveState();
+          clearEditor();
+          renderAll();
+          showToast('Scan queue cleared', 'info');
+        });
+      });
+
+      // CSV Catalog Import
+      $('csvImportInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const rows = parseCsv(String(reader.result || '').replace(/^\uFEFF/, ''));
+          if (rows.length < 2) {
+            showToast('CSV appears empty or missing header row.', 'error');
+            return;
+          }
+          const hdr = rows[0].map((h) => h.toLowerCase().trim());
+          const col = (...names) => hdr.findIndex((h) => names.some((n) => h === n || h.includes(n)));
+          const iId = col('item id', 'item_id');
+          const iName = col('item name', 'name');
+          const iSku = col('sku');
+          const iEan = col('ean', 'barcode');
+          const iUpc = col('upc');
+          const iGroup = col('group', 'category');
+          const iUnit = col('unit');
+          const iRate = col('rate', 'sales price', 'selling price', 'mrp');
+          const iPRate = col('purchase rate', 'purchase price');
+          const iHsn = col('hsn', 'sac');
+          const iTax = col('tax percentage', 'gst', 'tax %');
+          const iStock = col('stock on hand', 'opening stock', 'quantity', 'stock');
+          const iReorder = col('reorder');
+          const iVendor = col('vendor');
+
+          if (iName < 0 && iSku < 0) {
+            showToast('Could not find Item Name or SKU columns in CSV.', 'error');
+            return;
+          }
+          const imported = [];
+          for (let r = 1; r < rows.length; r++) {
+            const cells = rows[r];
+            const name = iName >= 0 ? (cells[iName] || '') : '';
+            const sku = iSku >= 0 ? (cells[iSku] || '') : `IMP-${r}`;
+            if (!name && !sku) continue;
+            imported.push({
+              item_id: iId >= 0 ? (cells[iId] || '') : '',
+              name: name || sku,
+              sku: sku || `IMP-${r}`,
+              ean: iEan >= 0 ? (cells[iEan] || '') : '',
+              upc: iUpc >= 0 ? (cells[iUpc] || '') : '',
+              group_name: iGroup >= 0 ? (cells[iGroup] || '') : '',
+              unit: iUnit >= 0 ? (cells[iUnit] || 'pcs') : 'pcs',
+              item_type: 'inventory',
+              rate: iRate >= 0 ? (parseFloat(String(cells[iRate]).replace(/[^0-9.-]/g, '')) || 0) : 0,
+              purchase_rate: iPRate >= 0 ? (parseFloat(String(cells[iPRate]).replace(/[^0-9.-]/g, '')) || 0) : 0,
+              hsn_or_sac: iHsn >= 0 ? (cells[iHsn] || '') : '',
+              tax_percentage: iTax >= 0 ? (parseFloat(String(cells[iTax]).replace(/[^0-9.-]/g, '')) || 0) : 0,
+              stock_on_hand: iStock >= 0 ? (parseFloat(String(cells[iStock]).replace(/[^0-9.-]/g, '')) || 0) : 0,
+              reorder_level: iReorder >= 0 ? (parseFloat(String(cells[iReorder]).replace(/[^0-9.-]/g, '')) || 5) : 5,
+              vendor_name: iVendor >= 0 ? (cells[iVendor] || '') : ''
+            });
+          }
+          if (!imported.length) {
+            showToast('No valid item rows found in CSV.', 'error');
+            return;
+          }
+          state.catalog = imported;
+          state.catalogIsSample = false;
+          saveState();
+          renderAll();
+          showToast(`Imported ${imported.length} items from ${file.name}`, 'success');
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Export actions
+      $('exportScopeSelect').addEventListener('change', renderExportPreview);
+      $('downloadItemsCsvBtn').addEventListener('click', exportItemsCsv);
+      $('downloadAdjCsvBtn').addEventListener('click', exportAdjustmentCsv);
+      $('copyJsonBtn').addEventListener('click', () => {
+        const items = getScopedExportItems();
+        if (!items.length) return showToast('No scanned items to copy.', 'warn');
+        copyText(JSON.stringify(buildApiPayloadObjects(items), null, 2), 'API JSON payload copied!');
+      });
+      $('copyCurlBtn').addEventListener('click', () => {
+        const items = getScopedExportItems();
+        if (!items.length) return showToast('No scanned items to copy.', 'warn');
+        const first = buildApiPayloadObjects([items[0]])[0];
+        const base = (state.settings.baseUrl || DEFAULT_SETTINGS.baseUrl).replace(/\/+$/, '');
+        const url = `${base}${first.endpoint.replace('/inventory/v1', '')}`;
+        const curl = `curl --request ${first.method} \\\n  --url '${url}' \\\n  --header 'Authorization: Zoho-oauthtoken YOUR_ACCESS_TOKEN' \\\n  --header 'content-type: application/json' \\\n  --data '${JSON.stringify(first.body)}'`;
+        copyText(curl, 'cURL snippet copied for first item!');
+      });
+
+      // Settings save & load
+      function loadSettingsUI() {
+        $('cfgPrefix').value = state.settings.prefix;
+        $('cfgSkuLen').value = state.settings.skuLen;
+        $('cfgValLen').value = state.settings.valLen;
+        $('cfgPrecision').value = state.settings.precision;
+        $('cfgOrgId').value = state.settings.orgId;
+        $('cfgBaseUrl').value = state.settings.baseUrl;
+      }
+      $('saveSettingsBtn').addEventListener('click', () => {
+        state.settings.prefix = $('cfgPrefix').value.trim();
+        state.settings.skuLen = Math.max(1, Number($('cfgSkuLen').value) || 5);
+        state.settings.valLen = Math.max(1, Number($('cfgValLen').value) || 4);
+        state.settings.precision = Math.max(0, Number($('cfgPrecision').value) || 2);
+        state.settings.orgId = $('cfgOrgId').value.trim() || 'YOUR_ORG_ID';
+        state.settings.baseUrl = $('cfgBaseUrl').value;
+        saveState();
+        renderAll();
+        showToast('Scanner & API settings saved', 'success');
+      });
+      $('cfgOrgId').addEventListener('input', (e) => {
+        state.settings.orgId = e.target.value.trim() || 'YOUR_ORG_ID';
+        saveState();
+        renderExportPreview();
+      });
+      $('cfgBaseUrl').addEventListener('change', (e) => {
+        state.settings.baseUrl = e.target.value;
+        saveState();
+        renderExportPreview();
+      });
+
+      $('resetDemoBtn').addEventListener('click', () => {
+        openConfirm('Reset all data?', 'This restores the sample catalog, clears the scanned queue, and resets scanner settings.', () => {
+          state.catalog = JSON.parse(JSON.stringify(SAMPLE_CATALOG));
+          state.catalogIsSample = true;
+          state.queue = [];
+          state.settings = Object.assign({}, DEFAULT_SETTINGS);
+          saveState();
+          loadSettingsUI();
+          updateBeepBtn();
+          clearEditor();
+          renderAll();
+          showToast('Reset complete', 'info');
+        });
+      });
+
+      // Modal actions
+      $('confirmCancelBtn').addEventListener('click', closeConfirm);
+      $('confirmOkBtn').addEventListener('click', () => {
+        const fn = state.pendingConfirm;
+        closeConfirm();
+        if (fn) fn();
+      });
+      $('confirmModal').addEventListener('click', (e) => {
+        if (e.target === $('confirmModal')) closeConfirm();
+      });
+
+
+      // Snap-Photo Barcode Decoder (works on content://, file://, and HTTPS)
+      async function decodeBarcodeFromFile(file) {
+        if (!file) return;
+        const previewPanel = $('photoPreviewPanel');
+        const previewImg = $('photoPreviewImg');
+        const statusTitle = $('photoStatusTitle');
+        const statusSub = $('photoStatusSub');
+
+        const objectUrl = URL.createObjectURL(file);
+        previewImg.src = objectUrl;
+        previewPanel.classList.remove('hidden');
+        statusTitle.textContent = 'Reading barcode from photo...';
+        statusTitle.className = 'text-xs font-semibold text-slate-800 truncate';
+        statusSub.textContent = 'Checking EAN, UPC, Code 128, and QR codes.';
+
+        try {
+          // Load image element
+          const img = new Image();
+          img.decoding = 'async';
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = objectUrl;
+          });
+
+          let foundCode = '';
+
+          // 1) Try native BarcodeDetector first (fastest on Android Chrome)
+          if ('BarcodeDetector' in window) {
+            try {
+              const detector = new BarcodeDetector({
+                formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code']
+              });
+              const results = await detector.detect(img);
+              if (results && results.length && results[0].rawValue) {
+                foundCode = String(results[0].rawValue).trim();
+              }
+            } catch (e) {}
+          }
+
+          // 2) Fallback: draw to canvas and try ZXing (works even without BarcodeDetector)
+          if (!foundCode && window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+            try {
+              const reader = new window.ZXing.BrowserMultiFormatReader();
+              const zres = await reader.decodeFromImageElement(img);
+              if (zres && typeof zres.getText === 'function') {
+                foundCode = String(zres.getText()).trim();
+              }
+            } catch (e) {
+              // Retry at slightly scaled canvas for huge phone camera photos
+              try {
+                const maxSide = 1280;
+                const scale = Math.min(1, maxSide / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round((img.naturalWidth || 800) * scale));
+                canvas.height = Math.max(1, Math.round((img.naturalHeight || 600) * scale));
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                const scaledImg = new Image();
+                await new Promise((res, rej) => {
+                  scaledImg.onload = res;
+                  scaledImg.onerror = rej;
+                  scaledImg.src = canvas.toDataURL('image/jpeg', 0.92);
+                });
+                const reader2 = new window.ZXing.BrowserMultiFormatReader();
+                const zres2 = await reader2.decodeFromImageElement(scaledImg);
+                if (zres2 && typeof zres2.getText === 'function') {
+                  foundCode = String(zres2.getText()).trim();
+                }
+              } catch (e2) {}
+            }
+          }
+
+          if (foundCode) {
+            statusTitle.textContent = `Scanned: ${foundCode}`;
+            statusTitle.className = 'text-xs font-semibold text-emerald-700 truncate mono';
+            statusSub.textContent = 'Loaded into Item Details and scan queue.';
+            handleBarcodeScan(foundCode);
+          } else {
+            playBeep('err');
+            statusTitle.textContent = 'No barcode detected in photo';
+            statusTitle.className = 'text-xs font-semibold text-amber-700 truncate';
+            statusSub.textContent = 'Try taking a closer, sharper shot with good light and less glare.';
+            showToast('Could not read barcode — try a closer photo.', 'warn');
+          }
+        } catch (err) {
+          playBeep('err');
+          statusTitle.textContent = 'Could not process image';
+          statusTitle.className = 'text-xs font-semibold text-red-700 truncate';
+          statusSub.textContent = 'Please try another photo or type the barcode below.';
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 15000);
+        }
+      }
+
+      $('photoScanInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) decodeBarcodeFromFile(file);
+        e.target.value = '';
+      });
+      $('clearPhotoPreviewBtn').addEventListener('click', () => {
+        $('photoPreviewPanel').classList.add('hidden');
+      });
+
+      $('fName').addEventListener('input', () => updateHsnSuggestionUI(true));
+      $('fGroup').addEventListener('input', () => updateHsnSuggestionUI(true));
+      $('manualLookupBtn').addEventListener('click', () => {
+        const code = $('fEan').value.trim() || $('fUpc').value.trim();
+        if (!code) return showToast('Enter an EAN/UPC barcode first.', 'warn');
+        lookupBarcodeOnline(code, true);
+      });
+      $('applyHsnSuggestionBtn').addEventListener('click', () => {
+        if (!currentHsnSuggestion) return;
+        $('fHsn').value = currentHsnSuggestion.hsn;
+        $('fTax').value = String(currentHsnSuggestion.gst);
+        if (!$('fGroup').value.trim()) $('fGroup').value = currentHsnSuggestion.group;
+        showToast(`Applied HSN ${currentHsnSuggestion.hsn} • ${currentHsnSuggestion.gst}% GST`, 'success');
+      });
+
+      // Initialize
+      renderSampleChips();
+      loadSettingsUI();
+      updateBeepBtn();
+      renderAll();
+      if (window.lucide) lucide.createIcons();
+
+      // Register PWA Service Worker (HTTPS or localhost only)
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
