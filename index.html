@@ -413,6 +413,12 @@
                   <input id="fUpc" type="text" placeholder="Optional UPC"
                     class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                 </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-slate-700 mb-1" for="fAisle">Rack / Aisle (for team sync)</label>
+                  <input id="fAisle" type="text" placeholder="e.g. Aisle 2 / Godown"
+                    class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                </div>
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
@@ -446,6 +452,12 @@
           <div class="flex items-center gap-2 w-full sm:w-auto">
             <input id="queueSearchInput" type="search" placeholder="Search scanned items..."
               class="flex-1 sm:w-56 px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button id="syncPendingBtn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shrink-0">
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+              <span>Sync Sheet</span>
+              <span id="pendingSyncBadge" class="ml-0.5 px-1.5 rounded-full bg-white/25 text-[10px] font-bold">0</span>
+            </button>
             <button id="clearQueueBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 border border-red-200 transition shrink-0">
               Clear
             </button>
@@ -666,6 +678,72 @@
           </div>
         </div>
       </div>
+
+      <!-- Multi-Device Google Sheets Live Sync -->
+      <div class="bg-white rounded-xl border border-emerald-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+              Google Sheets Live Sync (Multi-Device Team)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Combine scans from 10+ staff phones into one live Google Sheet (<span class="mono">RawScans</span> + auto-summed <span class="mono">MasterSummary</span>).
+            </p>
+          </div>
+          <span id="sheetStatusPill" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Not configured</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgSheetUrl">Apps Script Web App URL</label>
+            <input id="cfgSheetUrl" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+              class="w-full px-3 py-2 text-xs sm:text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgShopPin">Team Shop PIN</label>
+            <input id="cfgShopPin" type="text" placeholder="Must match SHOP_PIN in script"
+              class="w-full px-3 py-2 text-sm mono rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgStaffName">Staff Name</label>
+              <input id="cfgStaffName" type="text" placeholder="e.g. Arif"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" for="cfgDefaultAisle">Default Aisle</label>
+              <input id="cfgDefaultAisle" type="text" placeholder="e.g. Aisle 1"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+          <input id="cfgAutoSync" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+          <span>Auto-send every saved item to Google Sheet (queues as Pending when offline)</span>
+        </label>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="saveSheetSettingsBtn" type="button"
+            class="px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">
+            Save Sync Settings
+          </button>
+          <button id="testSheetBtn" type="button"
+            class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition">
+            Test Connection
+          </button>
+          <button id="copyAppsScriptBtn" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            Copy Apps Script Code
+          </button>
+        </div>
+
+        <p class="text-[11px] text-slate-500">
+          Setup: Open a new Google Sheet &rarr; <strong>Extensions &rarr; Apps Script</strong> &rarr; paste the copied code &rarr; change <code class="mono bg-slate-100 px-1 rounded">SHOP_PIN</code> &rarr; <strong>Deploy &rarr; New deployment &rarr; Web app</strong> (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>). Paste that URL into all 10 phones.
+        </p>
+      </div>
     </section>
   </main>
 
@@ -699,6 +777,8 @@
         { item_id: '100008', name: 'Colgate Strong Teeth 200g', sku: 'PC-CLG-200', ean: '8901314010520', upc: '', group_name: 'Personal Care', unit: 'pcs', item_type: 'inventory', rate: 135.00, purchase_rate: 112.00, hsn_or_sac: '3306', tax_percentage: 5, stock_on_hand: 22, reorder_level: 10, vendor_name: 'Kerala Retail Supply' }
       ];
 
+      const APPS_SCRIPT_CODE = "/**\n * Zoho POS Item Scanner \u2014 Multi-Device Google Sheets Sync\n * Paste this into Extensions -> Apps Script inside your Google Sheet.\n *\n * Deploy steps:\n * 1. Change SHOP_PIN below to your private 4-8 digit/word team PIN.\n * 2. Click Deploy -> New deployment -> Web app.\n * 3. Execute as: Me | Who has access: Anyone.\n * 4. Copy the Web App URL (https://script.google.com/macros/s/.../exec)\n *    and paste it into each staff phone's Settings -> Google Sheets Live Sync.\n */\n\nconst SHOP_PIN = '1234'; // <-- CHANGE THIS to your team's private PIN\n\nconst RAW_SHEET_NAME = 'RawScans';\nconst SUMMARY_SHEET_NAME = 'MasterSummary';\n\nconst RAW_HEADERS = [\n  'Timestamp', 'Staff', 'Device ID', 'Aisle / Rack', 'Status',\n  'SKU', 'EAN', 'UPC', 'Item Name', 'Group Name', 'Unit',\n  'Rate', 'Purchase Rate', 'Prev Stock', 'Counted Qty', 'Delta',\n  'HSN/SAC', 'Tax Percentage', 'Vendor Name', 'Item Type'\n];\n\nconst SUMMARY_HEADERS = [\n  'Item Name', 'SKU', 'EAN', 'UPC', 'Item Type', 'Unit', 'Group Name',\n  'Rate', 'Purchase Rate', 'Opening Stock', 'Stock On Hand', 'Reorder Level',\n  'HSN/SAC', 'Tax Percentage', 'Taxable', 'Vendor Name',\n  'Total Scans', 'Staff / Aisles', 'Last Updated'\n];\n\nfunction ensureSheets_() {\n  const ss = SpreadsheetApp.getActiveSpreadsheet();\n  let raw = ss.getSheetByName(RAW_SHEET_NAME);\n  if (!raw) {\n    raw = ss.insertSheet(RAW_SHEET_NAME);\n    raw.appendRow(RAW_HEADERS);\n    raw.getRange(1, 1, 1, RAW_HEADERS.length).setFontWeight('bold').setBackground('#e2e8f0');\n    raw.setFrozenRows(1);\n  }\n  let summary = ss.getSheetByName(SUMMARY_SHEET_NAME);\n  if (!summary) {\n    summary = ss.insertSheet(SUMMARY_SHEET_NAME);\n    summary.appendRow(SUMMARY_HEADERS);\n    summary.getRange(1, 1, 1, SUMMARY_HEADERS.length).setFontWeight('bold').setBackground('#dcfce7');\n    summary.setFrozenRows(1);\n  }\n  return { raw, summary };\n}\n\nfunction jsonOut_(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\n// Health check / ping (also used by \"Test Connection\" button)\nfunction doGet(e) {\n  const pin = (e && e.parameter && e.parameter.pin) ? String(e.parameter.pin).trim() : '';\n  if (pin !== SHOP_PIN) {\n    return jsonOut_({ ok: false, error: 'Invalid Shop PIN' });\n  }\n  const { raw, summary } = ensureSheets_();\n  return jsonOut_({\n    ok: true,\n    rawRows: Math.max(0, raw.getLastRow() - 1),\n    summaryItems: Math.max(0, summary.getLastRow() - 1),\n    message: 'Connected to Google Sheet'\n  });\n}\n\n// Receives scan batches from staff phones (text/plain JSON avoids CORS preflight)\nfunction doPost(e) {\n  const lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(15000);\n    const body = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');\n    if (String(body.pin || '').trim() !== SHOP_PIN) {\n      return jsonOut_({ ok: false, error: 'Invalid Shop PIN' });\n    }\n    const items = Array.isArray(body.items) ? body.items : (body.item ? [body.item] : []);\n    if (!items.length) {\n      return jsonOut_({ ok: false, error: 'No items received' });\n    }\n\n    const { raw, summary } = ensureSheets_();\n    const now = new Date();\n    const rawRowsToAdd = [];\n\n    for (const it of items) {\n      const prev = Number(it.stock_on_hand || 0);\n      const counted = Number(it.new_stock || 0);\n      const delta = it.is_new ? counted : Number((counted - prev).toFixed(3));\n      rawRowsToAdd.push([\n        it.updated_at || now.toISOString(),\n        String(it.staff_name || body.staff_name || 'Staff'),\n        String(it.device_id || body.device_id || ''),\n        String(it.aisle || body.aisle || ''),\n        it.is_new ? 'New' : 'Updated',\n        String(it.sku || ''),\n        String(it.ean || ''),\n        String(it.upc || ''),\n        String(it.name || ''),\n        String(it.group_name || ''),\n        String(it.unit || 'pcs'),\n        Number(it.rate || 0),\n        Number(it.purchase_rate || 0),\n        prev,\n        counted,\n        delta,\n        String(it.hsn_or_sac || ''),\n        Number(it.tax_percentage || 0),\n        String(it.vendor_name || ''),\n        String(it.item_type || 'inventory')\n      ]);\n    }\n\n    if (rawRowsToAdd.length) {\n      raw.getRange(raw.getLastRow() + 1, 1, rawRowsToAdd.length, RAW_HEADERS.length).setValues(rawRowsToAdd);\n    }\n\n    rebuildSummary_(raw, summary);\n\n    return jsonOut_({\n      ok: true,\n      received: rawRowsToAdd.length,\n      summaryItems: Math.max(0, summary.getLastRow() - 1)\n    });\n  } catch (err) {\n    return jsonOut_({ ok: false, error: String(err) });\n  } finally {\n    try { lock.releaseLock(); } catch (_) {}\n  }\n}\n\n// Rebuilds MasterSummary by summing counted delta quantities per SKU/EAN across all phones\nfunction rebuildSummary_(raw, summary) {\n  const lastRow = raw.getLastRow();\n  if (lastRow <= 1) return;\n  const data = raw.getRange(2, 1, lastRow - 1, RAW_HEADERS.length).getValues();\n  const map = new Map();\n\n  for (const r of data) {\n    const [ts, staff, device, aisle, status, sku, ean, upc, name, group, unit,\n           rate, pRate, prevStock, countedQty, delta, hsn, tax, vendor, itemType] = r;\n    const key = String(sku || ean || name).trim().toLowerCase();\n    if (!key) continue;\n    const tag = [staff, aisle].filter(Boolean).join('@') || device || 'Staff';\n\n    if (!map.has(key)) {\n      map.set(key, {\n        name, sku, ean, upc, itemType: itemType || 'inventory', unit: unit || 'pcs',\n        group, rate: Number(rate || 0), pRate: Number(pRate || 0),\n        isNew: status === 'New',\n        baseStock: status === 'New' ? 0 : Number(prevStock || 0),\n        totalDelta: Number(delta || 0),\n        reorder: 5,\n        hsn: String(hsn || ''), tax: Number(tax || 0), vendor: String(vendor || ''),\n        scans: 1, tags: new Set([tag]), lastTs: ts\n      });\n    } else {\n      const m = map.get(key);\n      m.totalDelta = Number((m.totalDelta + Number(delta || 0)).toFixed(3));\n      m.scans += 1;\n      m.tags.add(tag);\n      if (name) m.name = name;\n      if (Number(rate || 0) > 0) m.rate = Number(rate || 0);\n      if (Number(pRate || 0) > 0) m.pRate = Number(pRate || 0);\n      if (hsn) m.hsn = String(hsn);\n      if (tax !== '' && tax !== null) m.tax = Number(tax);\n      if (vendor) m.vendor = String(vendor);\n      m.lastTs = ts;\n    }\n  }\n\n  const outRows = [];\n  map.forEach((m) => {\n    const finalStock = Number((m.baseStock + m.totalDelta).toFixed(3));\n    outRows.push([\n      m.name, m.sku, m.ean, m.upc, m.itemType, m.unit, m.group,\n      m.rate.toFixed(2), m.pRate.toFixed(2),\n      m.isNew ? finalStock : '',\n      finalStock,\n      m.reorder,\n      m.hsn,\n      m.tax,\n      m.tax > 0 ? 'true' : 'false',\n      m.vendor,\n      m.scans,\n      Array.from(m.tags).join(', '),\n      m.lastTs\n    ]);\n  });\n\n  if (summary.getLastRow() > 1) {\n    summary.getRange(2, 1, summary.getLastRow() - 1, SUMMARY_HEADERS.length).clearContent();\n  }\n  if (outRows.length) {\n    summary.getRange(2, 1, outRows.length, SUMMARY_HEADERS.length).setValues(outRows);\n  }\n}\n";
+
       const DEFAULT_SETTINGS = {
         beep: true,
         prefix: 'W12',
@@ -706,7 +786,13 @@
         valLen: 4,
         precision: 2,
         orgId: 'YOUR_ORG_ID',
-        baseUrl: 'https://api.zakya.com/inventory/v1'
+        baseUrl: 'https://api.zakya.com/inventory/v1',
+        sheetUrl: '',
+        shopPin: '',
+        staffName: '',
+        defaultAisle: '',
+        autoSync: true,
+        deviceId: 'DEV-' + Math.random().toString(36).slice(2, 7).toUpperCase()
       };
 
       const state = {
@@ -863,6 +949,7 @@
         $('fNewStock').value = fmtNum(data.new_stock ?? (Number(data.stock_on_hand || 0) + 1));
         $('fReorder').value = fmtNum(data.reorder_level ?? 5);
         $('fVendor').value = data.vendor_name || '';
+        $('fAisle').value = data.aisle || state.settings.defaultAisle || '';
 
         const badge = $('editorModeBadge');
         badge.textContent = modeLabel;
@@ -1217,6 +1304,16 @@
         $('kpiTotalUnits').textContent = fmtNum(units);
         $('headerQueueBadge').textContent = String(total);
         $('catalogCountBadge').textContent = String(state.catalog.length);
+        const pendingCount = state.queue.filter((i) => i.sync_status !== 'synced').length;
+        $('pendingSyncBadge').textContent = String(pendingCount);
+        const pill = $('sheetStatusPill');
+        if (state.settings.sheetUrl && state.settings.shopPin) {
+          pill.textContent = pendingCount ? `Configured (${pendingCount} pending)` : 'Configured & ready';
+          pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
+        } else {
+          pill.textContent = 'Not configured';
+          pill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+        }
       }
 
       function getFilteredQueue() {
@@ -1247,7 +1344,10 @@
           const key = escapeHtml(item.sku || item.ean);
           return `
             <tr class="hover:bg-slate-50 transition">
-              <td class="px-4 py-2.5">${badge}</td>
+              <td class="px-4 py-2.5">
+                <div>${badge}</div>
+                <div class="mt-0.5 text-[10px] font-medium ${item.sync_status === 'synced' ? 'text-emerald-600' : 'text-slate-400'}">${item.sync_status === 'synced' ? '&#10003; Synced' : (state.settings.sheetUrl ? 'Pending' : 'Local')}</div>
+              </td>
               <td class="px-4 py-2.5">
                 <div class="font-semibold text-slate-900">${escapeHtml(item.name || 'Unnamed Item')}</div>
                 <div class="text-[11px] text-slate-500 mono">${escapeHtml(item.sku)} ${item.group_name ? '&bull; ' + escapeHtml(item.group_name) : ''}</div>
@@ -1563,6 +1663,10 @@
           new_stock: Number($('fNewStock').value || 0),
           reorder_level: Number($('fReorder').value || 0),
           vendor_name: $('fVendor').value.trim(),
+          aisle: $('fAisle').value.trim() || state.settings.defaultAisle || '',
+          staff_name: state.settings.staffName || 'Staff',
+          device_id: state.settings.deviceId || 'DEV',
+          sync_status: 'pending',
           is_new: isNew,
           updated_at: new Date().toISOString()
         };
@@ -1579,6 +1683,7 @@
         saveState();
         renderAll();
         showToast(`Saved "${item.name}" to Zoho POS queue`, 'success');
+        if (state.settings.autoSync && state.settings.sheetUrl && state.settings.shopPin) syncItemsToSheet([item], true);
         $('barcodeInput').focus();
       });
 
@@ -1737,6 +1842,11 @@
         $('cfgPrecision').value = state.settings.precision;
         $('cfgOrgId').value = state.settings.orgId;
         $('cfgBaseUrl').value = state.settings.baseUrl;
+        $('cfgSheetUrl').value = state.settings.sheetUrl || '';
+        $('cfgShopPin').value = state.settings.shopPin || '';
+        $('cfgStaffName').value = state.settings.staffName || '';
+        $('cfgDefaultAisle').value = state.settings.defaultAisle || '';
+        $('cfgAutoSync').checked = state.settings.autoSync !== false;
       }
       $('saveSettingsBtn').addEventListener('click', () => {
         state.settings.prefix = $('cfgPrefix').value.trim();
@@ -1906,6 +2016,95 @@
         showToast(`Applied HSN ${currentHsnSuggestion.hsn} • ${currentHsnSuggestion.gst}% GST`, 'success');
       });
 
+
+      // Multi-Device Google Sheets Sync (uses text/plain JSON to avoid CORS preflight)
+      async function syncItemsToSheet(items, silent) {
+        const url = String(state.settings.sheetUrl || '').trim();
+        const pin = String(state.settings.shopPin || '').trim();
+        if (!url || !pin) {
+          if (!silent) {
+            switchTab('settings');
+            showToast('Set your Google Sheet Web App URL and Shop PIN first.', 'warn');
+          }
+          return false;
+        }
+        if (!items || !items.length) {
+          if (!silent) showToast('No pending items to sync.', 'info');
+          return true;
+        }
+        try {
+          const payload = {
+            pin,
+            staff_name: state.settings.staffName || 'Staff',
+            device_id: state.settings.deviceId || 'DEV',
+            aisle: state.settings.defaultAisle || '',
+            items
+          };
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+          const data = await resp.json();
+          if (data && data.ok) {
+            const keys = new Set(items.map((i) => String(i.sku || i.ean).toLowerCase()));
+            state.queue.forEach((q) => {
+              if (keys.has(String(q.sku || q.ean).toLowerCase())) q.sync_status = 'synced';
+            });
+            saveState();
+            renderAll();
+            showToast(`Synced ${data.received || items.length} item(s) to Google Sheet`, 'success');
+            return true;
+          } else {
+            showToast(`Sheet sync rejected: ${(data && data.error) || 'Check PIN/URL'}`, 'error');
+            return false;
+          }
+        } catch (err) {
+          if (!silent) showToast('Offline or blocked — items kept safely as Pending.', 'warn');
+          return false;
+        }
+      }
+
+      async function testSheetConnection() {
+        const url = String($('cfgSheetUrl').value || '').trim();
+        const pin = String($('cfgShopPin').value || '').trim();
+        if (!url || !pin) return showToast('Enter Web App URL and Shop PIN first.', 'warn');
+        try {
+          const sep = url.includes('?') ? '&' : '?';
+          const resp = await fetch(`${url}${sep}pin=${encodeURIComponent(pin)}`);
+          const data = await resp.json();
+          if (data && data.ok) {
+            showToast(`Connected! ${data.summaryItems} items in MasterSummary.`, 'success');
+          } else {
+            showToast(`Connection failed: ${(data && data.error) || 'Invalid PIN'}`, 'error');
+          }
+        } catch (e) {
+          showToast('Could not reach Web App URL. Verify deployment is set to "Anyone".', 'error');
+        }
+      }
+
+      $('syncPendingBtn').addEventListener('click', () => {
+        const pending = state.queue.filter((i) => i.sync_status !== 'synced');
+        if (!pending.length) return showToast('All items are already synced!', 'info');
+        syncItemsToSheet(pending, false);
+      });
+
+      $('saveSheetSettingsBtn').addEventListener('click', () => {
+        state.settings.sheetUrl = $('cfgSheetUrl').value.trim();
+        state.settings.shopPin = $('cfgShopPin').value.trim();
+        state.settings.staffName = $('cfgStaffName').value.trim();
+        state.settings.defaultAisle = $('cfgDefaultAisle').value.trim();
+        state.settings.autoSync = $('cfgAutoSync').checked;
+        saveState();
+        renderAll();
+        showToast('Google Sheets sync settings saved', 'success');
+      });
+
+      $('testSheetBtn').addEventListener('click', testSheetConnection);
+      $('copyAppsScriptBtn').addEventListener('click', () => {
+        copyText(APPS_SCRIPT_CODE, 'Apps Script copied! Paste into your Google Sheet.');
+      });
+
       // Initialize
       renderSampleChips();
       loadSettingsUI();
@@ -1913,7 +2112,6 @@
       renderAll();
       if (window.lucide) lucide.createIcons();
 
-      // Register PWA Service Worker (HTTPS or localhost only)
       if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('./sw.js').catch(() => {});

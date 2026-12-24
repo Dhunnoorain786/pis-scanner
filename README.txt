@@ -1,19 +1,24 @@
-Zoho POS Item Scanner — Android PWA Package
-============================================
+Zoho POS Item Scanner — Multi-Device Android PWA Package
+========================================================
 
 Files included:
-- index.html      (Full app with live camera, snap-photo fallback, GST 2.0 HSN suggestions, CSV/API export)
-- manifest.json   (Android Chrome installable PWA manifest)
-- sw.js           (Offline app-shell service worker)
-- icon-192.png    (App icon 192x192)
-- icon-512.png    (App icon 512x512)
+- index.html             (Updated app with Live Camera, GST 2.0 HSN/GST, Open Facts lookup, Google Sheets Live Sync)
+- google_sheets_sync.gs  (Paste into your Google Sheet -> Extensions -> Apps Script)
+- manifest.json          (PWA install manifest)
+- sw.js                  (Offline app-shell service worker)
+- icon-192.png / 512.png (App icons)
 
-How to deploy & install on Android (takes ~2 minutes):
-1. Extract this ZIP into a single folder.
-2. Open https://app.netlify.com/drop in your browser (laptop or phone) and drop the extracted folder.
-   (Alternatively, push these files to a GitHub repository and enable GitHub Pages.)
-3. Open the generated https:// URL in Chrome on your Android phone.
-4. Tap the 3-dot menu (⋮) -> "Install app" or "Add to Home screen".
-5. Launch "POS Scanner" from your home screen and tap "Start Camera" to allow live barcode scanning!
-
-Optional: To turn the live HTTPS URL into a standalone .apk file, paste the URL into https://www.pwabuilder.com
+Google Sheets Multi-Device Setup (one time, ~3 minutes):
+1. Create a new Google Sheet (e.g. "Shop Stocktake").
+2. Open Extensions -> Apps Script, delete the starter code, and paste google_sheets_sync.gs.
+3. Change SHOP_PIN = '1234' to your own private team PIN.
+4. Click Deploy -> New deployment -> Select type: Web app.
+   - Execute as: Me
+   - Who has access: Anyone
+   - Click Deploy and copy the Web App URL (ends with /exec).
+5. On GitHub Pages, upload the updated index.html (replacing the old one).
+6. On each staff phone's Settings tab -> Google Sheets Live Sync:
+   - Paste the Web App URL and Shop PIN
+   - Set Staff Name & Default Aisle
+   - Tap Save Sync Settings -> Test Connection.
+Every scan now merges into MasterSummary inside ONE Google Sheet, ready to download as CSV for Zoho POS!
