@@ -1053,37 +1053,102 @@
         $('barcodeInput').value = '';
       }
 
-      // Smart Indian HSN / GST 2.0 suggestion dictionary (effective Sept 22, 2025)
+      // Comprehensive Indian HSN / GST 2.0 suggestion dictionary (effective Sept 22, 2025)
+      // Ordered from more specific to broader keywords so exact matches win first.
       const HSN_GST_RULES = [
-        { keywords: ['milk', 'fresh milk', 'uht milk', 'curd', 'lassi', 'buttermilk', 'milma', 'paneer', 'chena'], hsn: '0401', gst: 0, group: 'Dairy', unit: 'pack', label: 'Milk / Paneer (GST 2.0 Exempt)' },
-        { keywords: ['butter', 'ghee', 'cheese', 'dairy spread'], hsn: '0405', gst: 5, group: 'Dairy', unit: 'pack', label: 'Butter / Ghee / Cheese (GST 2.0)' },
-        { keywords: ['atta', 'wheat flour', 'maida', 'besan', 'flour'], hsn: '1101', gst: 0, group: 'Staples', unit: 'pack', label: 'Flour / Atta (Unbranded 0%; verify)' },
-        { keywords: ['rice', 'basmati', 'matta', 'poha', 'raw rice'], hsn: '1006', gst: 5, group: 'Staples', unit: 'kg', label: 'Pre-packed Rice' },
-        { keywords: ['sugar', 'jaggery'], hsn: '1701', gst: 5, group: 'Staples', unit: 'kg', label: 'Sugar' },
-        { keywords: ['salt', 'iodized'], hsn: '2501', gst: 0, group: 'Staples', unit: 'pack', label: 'Table Salt' },
-        { keywords: ['tea', 'chai', 'green tea', 'tata tea', 'kannan devan'], hsn: '0902', gst: 5, group: 'Beverages', unit: 'pack', label: 'Tea' },
-        { keywords: ['coffee', 'nescafe', 'bru', 'filter coffee'], hsn: '0901', gst: 5, group: 'Beverages', unit: 'pack', label: 'Coffee (verify instant slab)' },
-        { keywords: ['coconut oil', 'sunflower oil', 'cooking oil', 'mustard oil', 'olive oil', 'edible oil'], hsn: '1513', gst: 5, group: 'Cooking Oil', unit: 'ltr', label: 'Edible Oil' },
-        { keywords: ['spice', 'masala', 'chilli powder', 'turmeric', 'coriander', 'pepper', 'cardamom'], hsn: '0910', gst: 5, group: 'Spices', unit: 'pack', label: 'Spices / Masala' },
-        { keywords: ['biscuit', 'cookie', 'cracker', 'parle', 'britannia', 'oreo', 'rusk', 'cake', 'wafer'], hsn: '1905', gst: 5, group: 'Snacks', unit: 'pack', label: 'Biscuits / Bakery (GST 2.0)' },
-        { keywords: ['noodle', 'pasta', 'maggi', 'vermicelli', 'macaroni', 'yippee', 'cornflakes', 'cereal'], hsn: '1902', gst: 5, group: 'Instant Food', unit: 'pack', label: 'Noodles / Pasta / Cereals (GST 2.0)' },
-        { keywords: ['chips', 'namkeen', 'bhujia', 'mixture', 'murukku', 'lays', 'kurkure', 'snack'], hsn: '2106', gst: 5, group: 'Snacks', unit: 'pack', label: 'Namkeen / Packaged Snacks (GST 2.0)' },
-        { keywords: ['chocolate', 'cocoa', 'dairy milk', 'kitkat', 'candy', 'toffee'], hsn: '1806', gst: 5, group: 'Confectionery', unit: 'pcs', label: 'Chocolate (GST 2.0)' },
-        { keywords: ['juice', 'mango drink', 'frooti', 'maaza', 'real juice', 'tropicana', 'coconut water'], hsn: '2009', gst: 5, group: 'Beverages', unit: 'ltr', label: 'Fruit Juice (GST 2.0)' },
-        { keywords: ['cola', 'soda', 'soft drink', 'pepsi', 'coke', 'sprite', 'fanta', 'aerated', 'carbonated', 'energy drink'], hsn: '2202', gst: 40, group: 'Beverages', unit: 'ltr', label: 'Aerated / Caffeinated Drink (GST 2.0)' },
-        { keywords: ['water', 'mineral water', 'bisleri', 'kinley', 'aquafina'], hsn: '2201', gst: 18, group: 'Beverages', unit: 'ltr', label: 'Packaged Drinking Water' },
-        { keywords: ['honey', 'jam', 'sauce', 'ketchup', 'pickle', 'chutney', 'soup'], hsn: '2103', gst: 5, group: 'Condiments', unit: 'pack', label: 'Sauces / Jams / Pickles (GST 2.0)' },
-        { keywords: ['bathing soap', 'bath soap', 'toilet soap', 'soap bar', 'soap', 'body wash', 'lux', 'dove', 'lifebuoy', 'santoor', 'pears', 'cinthol', 'medimix', 'mysore sandal', 'dettol soap'], hsn: '3401', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Toilet / Bathing Soap (GST 2.0)' },
-        { keywords: ['detergent', 'washing powder', 'surf', 'ariel', 'tide', 'vim', 'dishwash', 'floor cleaner', 'harpic'], hsn: '3402', gst: 18, group: 'Household', unit: 'pack', label: 'Detergent / Dishwash' },
-        { keywords: ['toothpaste', 'colgate', 'pepsodent', 'sensodyne', 'toothbrush', 'oral', 'shaving cream'], hsn: '3306', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Toothpaste / Brush / Shaving (GST 2.0)' },
-        { keywords: ['shampoo', 'conditioner', 'hair oil', 'coconut hair', 'parachute'], hsn: '3305', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Shampoo / Hair Oil (GST 2.0)' },
-        { keywords: ['serum', 'lotion', 'cream', 'face wash', 'cosmetic', 'deodorant', 'perfume'], hsn: '3304', gst: 18, group: 'Personal Care', unit: 'pcs', label: 'Cosmetics / Skin Care (verify)' },
-        { keywords: ['thermometer', 'glucometer', 'diagnostic'], hsn: '9025', gst: 5, group: 'Pharmacy', unit: 'pcs', label: 'Diagnostic / Thermometer (GST 2.0)' },
-        { keywords: ['tablet', 'capsule', 'syrup', 'medicine', 'paracetamol', 'dolo', 'crocin', 'vitamin', 'pharma', 'ointment', 'drops'], hsn: '3004', gst: 12, group: 'Pharmacy', unit: 'strip', label: 'Medicines (verify 0% / 5% / 12%)' },
-        { keywords: ['sanitizer', 'antiseptic', 'savlon', 'bandage'], hsn: '3808', gst: 18, group: 'Pharmacy', unit: 'pcs', label: 'Antiseptic / First Aid' },
-        { keywords: ['diaper', 'pampers', 'huggies', 'baby napkin', 'napkin'], hsn: '9619', gst: 5, group: 'Baby & Hygiene', unit: 'pack', label: 'Baby Napkins / Clinical Diapers (GST 2.0)' },
-        { keywords: ['battery', 'cell', 'duracell', 'eveready'], hsn: '8506', gst: 18, group: 'Electronics', unit: 'pcs', label: 'Batteries' },
-        { keywords: ['notebook', 'exercise book', 'pencil', 'eraser', 'crayon', 'sharpener'], hsn: '4820', gst: 0, group: 'Stationery', unit: 'pcs', label: 'Notebooks / Pencils / Erasers (GST 2.0)' }
+        // Dairy & Eggs
+        { keywords: ['condensed milk', 'milkmaid', 'milk powder', 'whitener'], hsn: '0402', gst: 5, group: 'Dairy', unit: 'pack', label: 'Condensed Milk / Milk Powder' },
+        { keywords: ['butter', 'amul butter', 'margarine'], hsn: '0405', gst: 5, group: 'Dairy', unit: 'pack', label: 'Butter (GST 2.0)' },
+        { keywords: ['ghee', 'cow ghee', 'clarified butter'], hsn: '0405', gst: 5, group: 'Dairy', unit: 'ltr', label: 'Ghee (GST 2.0)' },
+        { keywords: ['cheese', 'mozzarella', 'cheddar', 'dairy spread'], hsn: '0406', gst: 5, group: 'Dairy', unit: 'pack', label: 'Cheese / Spreads (GST 2.0)' },
+        { keywords: ['paneer', 'chena', 'cottage cheese'], hsn: '0406', gst: 0, group: 'Dairy', unit: 'pack', label: 'Paneer / Chena (GST 2.0 Exempt)' },
+        { keywords: ['ice cream', 'kulfi', 'cone', 'sundae', 'kwality'], hsn: '2105', gst: 18, group: 'Dairy', unit: 'pcs', label: 'Ice Cream (verify slab)' },
+        { keywords: ['yogurt', 'yoghurt', 'dahi', 'curd', 'lassi', 'buttermilk', 'flavoured milk', 'fresh milk', 'uht milk', 'milma', 'toned milk', 'milk'], hsn: '0401', gst: 0, group: 'Dairy', unit: 'pack', label: 'Milk / Curd / Lassi' },
+        { keywords: ['egg', 'eggs'], hsn: '0407', gst: 0, group: 'Fresh Food', unit: 'pcs', label: 'Eggs (Exempt)' },
+
+        // Staples, Grains, Dals & Flours
+        { keywords: ['basmati', 'matta', 'sona masoori', 'idli rice', 'raw rice', 'boiled rice', 'biryani rice', 'poha', 'flattened rice', 'rice'], hsn: '1006', gst: 5, group: 'Staples', unit: 'kg', label: 'Pre-packed Rice (Unbranded 0%)' },
+        { keywords: ['atta', 'wheat flour', 'chakki', 'maida', 'besan', 'ragi flour', 'rice flour', 'puttu podi', 'appam podi', 'cornflour', 'flour'], hsn: '1101', gst: 0, group: 'Staples', unit: 'pack', label: 'Flour / Atta (check pre-packed 5%)' },
+        { keywords: ['rava', 'sooji', 'suji', 'semolina', 'broken wheat', 'dalia'], hsn: '1103', gst: 5, group: 'Staples', unit: 'pack', label: 'Rava / Sooji / Semolina' },
+        { keywords: ['toor dal', 'moong dal', 'urad dal', 'chana dal', 'masoor', 'dal', 'dhal', 'lentil', 'pulses', 'chickpea', 'kadala', 'green gram', 'black gram', 'rajma', 'lobia', 'beans', 'soyabean', 'soya chunk', 'peas'], hsn: '0713', gst: 5, group: 'Staples', unit: 'kg', label: 'Pulses / Dals (Unbranded 0%)' },
+        { keywords: ['oats', 'quaker', 'muesli', 'cornflakes', 'corn flakes', 'chocos', 'kellogg', 'granola', 'breakfast cereal', 'cereal'], hsn: '1904', gst: 5, group: 'Breakfast', unit: 'pack', label: 'Oats / Cereals (GST 2.0)' },
+        { keywords: ['sugar', 'brown sugar', 'icing sugar', 'jaggery', 'sharkara', 'palm sugar'], hsn: '1701', gst: 5, group: 'Staples', unit: 'kg', label: 'Sugar / Jaggery' },
+        { keywords: ['salt', 'tata salt', 'iodized', 'rock salt', 'pink salt'], hsn: '2501', gst: 0, group: 'Staples', unit: 'pack', label: 'Table Salt' },
+        { keywords: ['honey', 'dabur honey'], hsn: '0409', gst: 5, group: 'Staples', unit: 'pack', label: 'Honey' },
+
+        // Dry Fruits & Nuts
+        { keywords: ['almond', 'badam'], hsn: '0802', gst: 5, group: 'Dry Fruits', unit: 'pack', label: 'Almonds (GST 2.0)' },
+        { keywords: ['cashew', 'kaju'], hsn: '0801', gst: 5, group: 'Dry Fruits', unit: 'pack', label: 'Cashew Nuts (GST 2.0)' },
+        { keywords: ['dates', 'khajoor', 'raisin', 'kishmish', 'fig', 'anjeer', 'walnut', 'pistachio', 'pista', 'dry fruit', 'nut'], hsn: '0804', gst: 5, group: 'Dry Fruits', unit: 'pack', label: 'Dry Fruits / Dates (GST 2.0)' },
+        { keywords: ['peanut', 'groundnut'], hsn: '1202', gst: 5, group: 'Staples', unit: 'pack', label: 'Peanuts' },
+
+        // Cooking Oils & Spices
+        { keywords: ['coconut oil', 'kpl', 'shudhi', 'copra'], hsn: '1513', gst: 5, group: 'Cooking Oil', unit: 'ltr', label: 'Coconut Oil' },
+        { keywords: ['sunflower oil', 'palm oil', 'rice bran', 'mustard oil', 'groundnut oil', 'gingelly', 'sesame oil', 'olive oil', 'refined oil', 'cooking oil', 'edible oil', 'vanaspati', 'dalda'], hsn: '1512', gst: 5, group: 'Cooking Oil', unit: 'ltr', label: 'Edible / Cooking Oil' },
+        { keywords: ['pepper', 'cardamom', 'elachi', 'clove', 'cinnamon', 'turmeric', 'chilli', 'coriander', 'cumin', 'jeera', 'fenugreek', 'mustard seed', 'fennel', 'garam masala', 'biryani masala', 'sambar powder', 'rasam', 'curry powder', 'fish masala', 'chicken masala', 'masala', 'spice', 'eastern', 'brahmins', 'melam', 'nirapara'], hsn: '0910', gst: 5, group: 'Spices', unit: 'pack', label: 'Spices / Masala' },
+        { keywords: ['tamarind', 'puli'], hsn: '0813', gst: 5, group: 'Spices', unit: 'pack', label: 'Tamarind' },
+        { keywords: ['vinegar'], hsn: '2209', gst: 18, group: 'Condiments', unit: 'ltr', label: 'Vinegar (verify)' },
+        { keywords: ['papad', 'pappadam', 'appalam'], hsn: '1905', gst: 0, group: 'Staples', unit: 'pack', label: 'Papad / Pappadam' },
+
+        // Bakery, Biscuits, Noodles, Snacks & Confectionery
+        { keywords: ['roti', 'paratha', 'parotta', 'chapathi', 'chapati', 'naan', 'idli batter', 'dosa batter'], hsn: '1905', gst: 0, group: 'Bakery', unit: 'pack', label: 'Indian Breads (GST 2.0 Exempt)' },
+        { keywords: ['bread', 'bun', 'pav'], hsn: '1905', gst: 0, group: 'Bakery', unit: 'pack', label: 'Plain Bread (verify branded cakes 5%)' },
+        { keywords: ['biscuit', 'cookie', 'cracker', 'parle', 'britannia', 'sunfeast', 'bourbon', 'oreo', 'hide & seek', 'good day', 'marie', 'rusk', 'cake', 'wafer', 'muffin', 'brownie', 'pie'], hsn: '1905', gst: 5, group: 'Snacks', unit: 'pack', label: 'Biscuits / Bakery (GST 2.0)' },
+        { keywords: ['noodle', 'pasta', 'maggi', 'yippee', 'top ramen', 'vermicelli', 'semiya', 'macaroni', 'spaghetti', 'hakka'], hsn: '1902', gst: 5, group: 'Instant Food', unit: 'pack', label: 'Noodles / Pasta / Vermicelli (GST 2.0)' },
+        { keywords: ['chips', 'crisps', 'lays', 'bingo', 'kurkure', 'doritos', 'pringles', 'banana chips', 'namkeen', 'bhujia', 'mixture', 'murukku', 'sev', 'haldiram', 'snack', 'popcorn'], hsn: '2106', gst: 5, group: 'Snacks', unit: 'pack', label: 'Chips / Namkeen / Snacks (GST 2.0)' },
+        { keywords: ['chocolate', 'cocoa', 'dairy milk', 'cadbury', 'kitkat', 'snickers', 'munch', 'perk', '5 star', 'ferrero', 'nutella', 'candy', 'toffee', 'lollipop', 'mentos', 'gum', 'chewing gum'], hsn: '1806', gst: 5, group: 'Confectionery', unit: 'pcs', label: 'Chocolate / Cocoa (GST 2.0)' },
+        { keywords: ['jam', 'jelly', 'marmalade', 'ketchup', 'tomato sauce', 'soy sauce', 'chilli sauce', 'sauce', 'mayonnaise', 'mayo', 'peanut butter', 'pickle', 'achar', 'chutney', 'soup', 'ready to eat', 'spread'], hsn: '2103', gst: 5, group: 'Condiments', unit: 'pack', label: 'Sauces / Jams / Pickles (GST 2.0)' },
+        { keywords: ['baking powder', 'yeast', 'custard', 'gelatin', 'essence', 'food colour'], hsn: '2102', gst: 18, group: 'Baking', unit: 'pack', label: 'Baking / Yeast (verify)' },
+        { keywords: ['horlicks', 'boost', 'bournvita', 'complan', 'milo', 'malt', 'glucon', 'glucose', 'energy bar', 'protein'], hsn: '1901', gst: 5, group: 'Health Drinks', unit: 'pack', label: 'Malted / Nutrition Drinks (verify)' },
+        { keywords: ['baby food', 'cerelac', 'infant', 'formula', 'lactogen', 'nan pro'], hsn: '1901', gst: 5, group: 'Baby Care', unit: 'pack', label: 'Infant / Baby Food' },
+
+        // Beverages
+        { keywords: ['green tea', 'tata tea', 'kannan devan', 'red label', 'taj mahal', 'lipton', 'brooke bond', 'tea', 'chai'], hsn: '0902', gst: 5, group: 'Beverages', unit: 'pack', label: 'Tea' },
+        { keywords: ['instant coffee', 'nescafe', 'bru', 'continental', 'filter coffee', 'coffee'], hsn: '0901', gst: 5, group: 'Beverages', unit: 'pack', label: 'Coffee (verify instant slab)' },
+        { keywords: ['cola', 'pepsi', 'coca-cola', 'coca cola', 'coke', 'sprite', 'fanta', 'thums up', 'mountain dew', 'mirinda', '7up', 'limca', 'soda', 'soft drink', 'aerated', 'carbonated', 'red bull', 'monster', 'energy drink', 'sting'], hsn: '2202', gst: 40, group: 'Beverages', unit: 'ltr', label: 'Aerated / Caffeinated Drink (GST 2.0)' },
+        { keywords: ['fruit juice', 'juice', 'mango drink', 'frooti', 'maaza', 'slice', 'real ', 'tropicana', 'paper boat', 'coconut water', 'squash', 'sharbat', 'tang', 'rasna'], hsn: '2009', gst: 5, group: 'Beverages', unit: 'ltr', label: 'Fruit Juice / Drinks (GST 2.0)' },
+        { keywords: ['mineral water', 'drinking water', 'bisleri', 'kinley', 'aquafina', 'bailey', 'packaged water', 'water'], hsn: '2201', gst: 18, group: 'Beverages', unit: 'ltr', label: 'Packaged Water' },
+
+        // Personal Care & Hygiene (GST 2.0 cuts!)
+        { keywords: ['bathing soap', 'bath soap', 'toilet soap', 'soap bar', 'body wash', 'shower gel', 'handwash', 'hand wash', 'lux', 'dove', 'lifebuoy', 'santoor', 'pears', 'cinthol', 'medimix', 'mysore sandal', 'hamam', 'rexona', 'chandrika', 'dettol soap', 'soap'], hsn: '3401', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Toilet / Bathing Soap (GST 2.0)' },
+        { keywords: ['toothpaste', 'colgate', 'pepsodent', 'sensodyne', 'close up', 'dabur red', 'meswak', 'oral-b', 'oral b', 'toothbrush', 'tooth brush', 'mouthwash', 'listerine', 'dental'], hsn: '3306', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Oral Care / Toothpaste (GST 2.0)' },
+        { keywords: ['shaving cream', 'shaving foam', 'gillette foam', 'aftershave'], hsn: '3307', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Shaving Cream (GST 2.0)' },
+        { keywords: ['razor', 'blade', 'gillette', 'trimmer'], hsn: '8212', gst: 18, group: 'Personal Care', unit: 'pcs', label: 'Razors / Blades' },
+        { keywords: ['shampoo', 'conditioner', 'hair oil', 'parachute', 'clinic plus', 'sunsilk', 'head & shoulders', 'pantene', 'indulekha', 'hair gel', 'hair colour', 'hair dye', 'hair'], hsn: '3305', gst: 5, group: 'Personal Care', unit: 'pcs', label: 'Shampoo / Hair Oil (GST 2.0)' },
+        { keywords: ['deodorant', 'perfume', 'body spray', 'fogg', 'axe', 'engage', 'wild stone', 'scent', 'attar'], hsn: '3307', gst: 18, group: 'Personal Care', unit: 'pcs', label: 'Deodorant / Perfume' },
+        { keywords: ['talcum', 'powder', 'ponds', 'face wash', 'lotion', 'moisturizer', 'cream', 'serum', 'sunscreen', 'vaseline', 'nivea', 'fair & lovely', 'glow & lovely', 'lip balm', 'lipstick', 'cosmetic', 'kajal', 'makeup', 'skin'], hsn: '3304', gst: 18, group: 'Personal Care', unit: 'pcs', label: 'Skin Care / Cosmetics (verify)' },
+        { keywords: ['diaper', 'pampers', 'huggies', 'mamypoko', 'baby napkin', 'sanitary', 'whisper', 'stayfree', 'sofy', 'napkin', 'pad'], hsn: '9619', gst: 5, group: 'Baby & Hygiene', unit: 'pack', label: 'Diapers / Sanitary Napkins (verify)' },
+        { keywords: ['baby wipe', 'wet wipe', 'tissue', 'paper towel', 'facial tissue', 'toilet roll'], hsn: '4818', gst: 18, group: 'Household', unit: 'pack', label: 'Tissues / Wipes (verify)' },
+
+        // Household & Cleaning
+        { keywords: ['detergent', 'washing powder', 'washing bar', 'surf excel', 'surf', 'ariel', 'tide', 'rin', 'wheel', 'henko', 'ujala', 'comfort', 'fabric softener', 'vim', 'pril', 'exo', 'dishwash', 'floor cleaner', 'lizol', 'harpic', 'toilet cleaner', 'bleach', 'phenyl', 'glass cleaner', 'colin', 'cleaner', 'laundry'], hsn: '3402', gst: 18, group: 'Household', unit: 'pack', label: 'Detergent / Cleaners' },
+        { keywords: ['mosquito', 'all out', 'good knight', 'hit ', 'mortein', 'coil', 'repellent', 'insecticide'], hsn: '3808', gst: 18, group: 'Household', unit: 'pcs', label: 'Mosquito / Insect Repellent' },
+        { keywords: ['agarbatti', 'incense', 'dhoop', 'camphor', 'karpooram'], hsn: '3307', gst: 5, group: 'Pooja', unit: 'pack', label: 'Agarbatti / Incense' },
+        { keywords: ['matchbox', 'matches'], hsn: '3605', gst: 5, group: 'Household', unit: 'pack', label: 'Safety Matches' },
+        { keywords: ['candle', 'wax'], hsn: '3406', gst: 12, group: 'Household', unit: 'pack', label: 'Candles (verify)' },
+        { keywords: ['air freshener', 'odonil', 'ambipur', 'godrej aer', 'room freshener'], hsn: '3307', gst: 18, group: 'Household', unit: 'pcs', label: 'Air Freshener' },
+        { keywords: ['aluminium foil', 'aluminum foil', 'foil'], hsn: '7607', gst: 18, group: 'Household', unit: 'pcs', label: 'Aluminium Foil' },
+        { keywords: ['garbage bag', 'trash bag', 'zip lock', 'cling wrap', 'plastic bag'], hsn: '3923', gst: 18, group: 'Household', unit: 'pack', label: 'Garbage / Storage Bags' },
+        { keywords: ['scrub', 'scotch brite', 'sponge', 'steel wool', 'broom', 'mop', 'wiper', 'bucket', 'mug', 'brush'], hsn: '9603', gst: 5, group: 'Household', unit: 'pcs', label: 'Brushes / Mops / Scrubs (verify)' },
+        { keywords: ['shoe polish', 'cherry blossom'], hsn: '3405', gst: 18, group: 'Household', unit: 'pcs', label: 'Polish' },
+        { keywords: ['glue', 'fevicol', 'fevikwik', 'adhesive', 'tape'], hsn: '3506', gst: 18, group: 'Stationery', unit: 'pcs', label: 'Adhesive / Glue' },
+
+        // Pharmacy & Healthcare
+        { keywords: ['thermometer', 'glucometer', 'bp monitor', 'diagnostic', 'test strip', 'oximeter'], hsn: '9025', gst: 5, group: 'Pharmacy', unit: 'pcs', label: 'Medical Device / Diagnostic (GST 2.0)' },
+        { keywords: ['antiseptic', 'savlon', 'dettol liquid', 'sanitizer', 'hand sanitizer', 'iodine', 'betadine'], hsn: '3808', gst: 18, group: 'Pharmacy', unit: 'pcs', label: 'Antiseptic / Sanitizer' },
+        { keywords: ['bandage', 'band-aid', 'cotton', 'gauze', 'crepe', 'first aid'], hsn: '3005', gst: 12, group: 'Pharmacy', unit: 'pack', label: 'Bandage / Cotton (verify 5%)' },
+        { keywords: ['tablet', 'capsule', 'syrup', 'medicine', 'paracetamol', 'dolo', 'crocin', 'azithromycin', 'amoxicillin', 'vitamin', 'omega', 'calcium', 'zinc', 'ors', 'electral', 'inhaler', 'vicks', 'balm', 'zandu', 'amrutanjan', 'moov', 'volini', 'gel', 'ointment', 'drops', 'pharma'], hsn: '3004', gst: 12, group: 'Pharmacy', unit: 'strip', label: 'Medicines (verify 0% / 5% / 12%)' },
+
+        // Electronics, Stationery, Kitchen & Pet
+        { keywords: ['battery', 'duracell', 'eveready', 'nippo', 'aa cell', 'aaa cell'], hsn: '8506', gst: 18, group: 'Electronics', unit: 'pcs', label: 'Batteries' },
+        { keywords: ['led bulb', 'bulb', 'tube light', 'cfl', 'lamp', 'torch'], hsn: '8539', gst: 12, group: 'Electronics', unit: 'pcs', label: 'LED Bulb / Lighting (verify 18%)' },
+        { keywords: ['charger', 'usb cable', 'cable', 'adapter', 'earphone', 'headphone', 'extension'], hsn: '8544', gst: 18, group: 'Electronics', unit: 'pcs', label: 'Cables / Accessories' },
+        { keywords: ['notebook', 'exercise book', 'register', 'pencil', 'eraser', 'sharpener', 'crayon', 'pastel', 'sketch', 'map', 'globe', 'chart'], hsn: '4820', gst: 0, group: 'Stationery', unit: 'pcs', label: 'Notebooks / Pencils / Erasers (GST 2.0)' },
+        { keywords: ['pen ', 'ball pen', 'gel pen', 'marker', 'highlighter', 'stapler', 'scissor'], hsn: '9608', gst: 18, group: 'Stationery', unit: 'pcs', label: 'Pens / Office Supplies (verify 12%)' },
+        { keywords: ['bottle', 'container', 'tiffin', 'lunch box', 'plate', 'cup', 'tumbler', 'flask', 'utensil', 'cookware', 'pan ', 'pot', 'cooker', 'tawa'], hsn: '7323', gst: 5, group: 'Kitchen', unit: 'pcs', label: 'Utensils / Kitchenware (GST 2.0)' },
+        { keywords: ['pet food', 'pedigree', 'whiskas', 'dog food', 'cat food'], hsn: '2309', gst: 18, group: 'Pet Care', unit: 'pack', label: 'Pet Food' },
+        { keywords: ['umbrella'], hsn: '6601', gst: 5, group: 'Accessories', unit: 'pcs', label: 'Umbrellas (GST 2.0)' },
+        { keywords: ['slipper', 'sandal', 'footwear', 'chappal', 'shoe'], hsn: '6404', gst: 5, group: 'Footwear', unit: 'pcs', label: 'Footwear ≤ ₹2500 (GST 2.0)' }
       ];
 
       let currentHsnSuggestion = null;
@@ -1100,16 +1165,23 @@
         return null;
       }
 
-      function updateHsnSuggestionUI(autoApplyIfEmpty) {
+      function updateHsnSuggestionUI(autoApplyIfEmpty, extraKeywords) {
         const name = $('fName').value.trim();
         const cat = $('fGroup').value.trim();
         const box = $('hsnSuggestionBox');
-        const rule = suggestIndianHsnGst(name, cat);
+        const rule = suggestIndianHsnGst(name, [cat, extraKeywords || ''].join(' '));
         if (!rule) {
           currentHsnSuggestion = null;
-          box.classList.add('hidden');
+          if (!$('fHsn').value.trim()) {
+            box.classList.remove('hidden');
+            $('hsnSuggestionText').textContent = 'No exact HSN match — type product type (e.g. soap, rice, biscuit, oil, tablet)';
+            $('applyHsnSuggestionBtn').classList.add('hidden');
+          } else {
+            box.classList.add('hidden');
+          }
           return;
         }
+        $('applyHsnSuggestionBtn').classList.remove('hidden');
         currentHsnSuggestion = rule;
         if (autoApplyIfEmpty && $('editIsNew').value === 'true') {
           if (!$('fHsn').value.trim()) $('fHsn').value = rule.hsn;
@@ -1182,7 +1254,9 @@
                 parts.push(String(p.quantity).trim());
               }
               const fullName = parts.join(' ').trim();
-              const cat = p.categories ? String(p.categories).split(',')[0].replace(/^[a-z]{2}:/, '').trim() : '';
+              const allCats = p.categories ? String(p.categories).split(',').map((c) => c.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').trim()).filter(Boolean) : [];
+              const cat = allCats[0] || '';
+              const catHay = allCats.join(' ');
               const unit = inferUnitFromQuantityStr((p.quantity || '') + ' ' + fullName);
 
               const activeBarcode = $('fEan').value.trim() || $('fUpc').value.trim();
@@ -1190,7 +1264,7 @@
                 if (forceOverride || !$('fName').value.trim()) $('fName').value = fullName;
                 if ((forceOverride || !$('fGroup').value.trim()) && cat) $('fGroup').value = cat;
                 $('fUnit').value = unit;
-                updateHsnSuggestionUI(true);
+                updateHsnSuggestionUI(true, catHay);
                 pill.textContent = `Auto-filled (${ep.name})`;
                 pill.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
                 showToast(`Found "${fullName}" + GST 2.0 suggestion`, 'success');
