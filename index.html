@@ -301,6 +301,10 @@
                       class="px-2.5 py-2 rounded-lg text-xs font-semibold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition shrink-0">
                       Fetch
                     </button>
+                    <button id="webSearchBtn" type="button" title="Search this barcode on Google"
+                      class="px-2.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition shrink-0">
+                      Google
+                    </button>
                   </div>
                 </div>
 
@@ -799,6 +803,7 @@
         catalog: JSON.parse(JSON.stringify(SAMPLE_CATALOG)),
         catalogIsSample: true,
         queue: [],
+        learned: {},
         settings: Object.assign({}, DEFAULT_SETTINGS),
         qFilter: 'all',
         qSearch: '',
@@ -822,6 +827,7 @@
             state.catalogIsSample = Boolean(parsed.catalogIsSample);
           }
           if (Array.isArray(parsed.queue)) state.queue = parsed.queue;
+          if (parsed.learned) state.learned = parsed.learned;
           if (parsed.settings) state.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings);
         }
       } catch (err) {
@@ -834,6 +840,7 @@
             catalog: state.catalog,
             catalogIsSample: state.catalogIsSample,
             queue: state.queue,
+            learned: state.learned,
             settings: state.settings
           }));
         } catch (err) {
@@ -1043,6 +1050,14 @@
             reorder_level: 5,
             vendor_name: ''
           };
+          const known = state.learned[lookupCode];
+          if (known) {
+            populateEditor(Object.assign({}, draft, known), true, 'Remembered Item');
+            playBeep('new');
+            showToast(`Filled from saved details: ${known.name}`, 'success');
+            $('barcodeInput').value = '';
+            return;
+          }
           populateEditor(draft, true, 'New Item — Auto-Lookup Active');
           playBeep('new');
           showToast(`New barcode ${lookupCode} — checking online DB...`, 'warn');
@@ -1125,7 +1140,7 @@
         { keywords: ['mosquito', 'all out', 'good knight', 'hit ', 'mortein', 'coil', 'repellent', 'insecticide'], hsn: '3808', gst: 18, group: 'Household', unit: 'pcs', label: 'Mosquito / Insect Repellent' },
         { keywords: ['agarbatti', 'incense', 'dhoop', 'camphor', 'karpooram'], hsn: '3307', gst: 5, group: 'Pooja', unit: 'pack', label: 'Agarbatti / Incense' },
         { keywords: ['matchbox', 'matches'], hsn: '3605', gst: 5, group: 'Household', unit: 'pack', label: 'Safety Matches' },
-        { keywords: ['candle', 'wax'], hsn: '3406', gst: 12, group: 'Household', unit: 'pack', label: 'Candles (verify)' },
+        { keywords: ['candle', 'wax'], hsn: '3406', gst: 5, group: 'Household', unit: 'pack', label: 'Candles (verify)' },
         { keywords: ['air freshener', 'odonil', 'ambipur', 'godrej aer', 'room freshener'], hsn: '3307', gst: 18, group: 'Household', unit: 'pcs', label: 'Air Freshener' },
         { keywords: ['aluminium foil', 'aluminum foil', 'foil'], hsn: '7607', gst: 18, group: 'Household', unit: 'pcs', label: 'Aluminium Foil' },
         { keywords: ['garbage bag', 'trash bag', 'zip lock', 'cling wrap', 'plastic bag'], hsn: '3923', gst: 18, group: 'Household', unit: 'pack', label: 'Garbage / Storage Bags' },
@@ -1136,12 +1151,12 @@
         // Pharmacy & Healthcare
         { keywords: ['thermometer', 'glucometer', 'bp monitor', 'diagnostic', 'test strip', 'oximeter'], hsn: '9025', gst: 5, group: 'Pharmacy', unit: 'pcs', label: 'Medical Device / Diagnostic (GST 2.0)' },
         { keywords: ['antiseptic', 'savlon', 'dettol liquid', 'sanitizer', 'hand sanitizer', 'iodine', 'betadine'], hsn: '3808', gst: 18, group: 'Pharmacy', unit: 'pcs', label: 'Antiseptic / Sanitizer' },
-        { keywords: ['bandage', 'band-aid', 'cotton', 'gauze', 'crepe', 'first aid'], hsn: '3005', gst: 12, group: 'Pharmacy', unit: 'pack', label: 'Bandage / Cotton (verify 5%)' },
-        { keywords: ['tablet', 'capsule', 'syrup', 'medicine', 'paracetamol', 'dolo', 'crocin', 'azithromycin', 'amoxicillin', 'vitamin', 'omega', 'calcium', 'zinc', 'ors', 'electral', 'inhaler', 'vicks', 'balm', 'zandu', 'amrutanjan', 'moov', 'volini', 'gel', 'ointment', 'drops', 'pharma'], hsn: '3004', gst: 12, group: 'Pharmacy', unit: 'strip', label: 'Medicines (verify 0% / 5% / 12%)' },
+        { keywords: ['bandage', 'band-aid', 'cotton', 'gauze', 'crepe', 'first aid'], hsn: '3005', gst: 5, group: 'Pharmacy', unit: 'pack', label: 'Bandage / Cotton' },
+        { keywords: ['tablet', 'capsule', 'syrup', 'medicine', 'paracetamol', 'dolo', 'crocin', 'azithromycin', 'amoxicillin', 'vitamin', 'omega', 'calcium', 'zinc', 'ors', 'electral', 'inhaler', 'vicks', 'balm', 'zandu', 'amrutanjan', 'moov', 'volini', 'gel', 'ointment', 'drops', 'pharma'], hsn: '3004', gst: 5, group: 'Pharmacy', unit: 'strip', label: 'Medicines (mostly 5%, some exempt)' },
 
         // Electronics, Stationery, Kitchen & Pet
         { keywords: ['battery', 'duracell', 'eveready', 'nippo', 'aa cell', 'aaa cell'], hsn: '8506', gst: 18, group: 'Electronics', unit: 'pcs', label: 'Batteries' },
-        { keywords: ['led bulb', 'bulb', 'tube light', 'cfl', 'lamp', 'torch'], hsn: '8539', gst: 12, group: 'Electronics', unit: 'pcs', label: 'LED Bulb / Lighting (verify 18%)' },
+        { keywords: ['led bulb', 'bulb', 'tube light', 'cfl', 'lamp', 'torch'], hsn: '8539', gst: 18, group: 'Electronics', unit: 'pcs', label: 'LED Bulb / Lighting (verify 5% or 18%)' },
         { keywords: ['charger', 'usb cable', 'cable', 'adapter', 'earphone', 'headphone', 'extension'], hsn: '8544', gst: 18, group: 'Electronics', unit: 'pcs', label: 'Cables / Accessories' },
         { keywords: ['notebook', 'exercise book', 'register', 'pencil', 'eraser', 'sharpener', 'crayon', 'pastel', 'sketch', 'map', 'globe', 'chart'], hsn: '4820', gst: 0, group: 'Stationery', unit: 'pcs', label: 'Notebooks / Pencils / Erasers (GST 2.0)' },
         { keywords: ['pen ', 'ball pen', 'gel pen', 'marker', 'highlighter', 'stapler', 'scissor'], hsn: '9608', gst: 18, group: 'Stationery', unit: 'pcs', label: 'Pens / Office Supplies (verify 12%)' },
@@ -1154,16 +1169,33 @@
       let currentHsnSuggestion = null;
       let lookupAbortSeq = 0;
 
-      function suggestIndianHsnGst(name, category) {
-        const hay = `${name || ''} ${category || ''}`.toLowerCase().trim();
-        if (!hay) return null;
+      const PRODUCT_WORDS = ['biscuit','cookie','cracker','rusk','cake','soap','shampoo','conditioner','toothpaste','toothbrush','tooth brush','noodle','pasta','vermicelli','chips','detergent','washing powder','dishwash','ice cream','bread','hair oil','body wash','face wash','hand wash','handwash'];
+
+      function matchHsnRule(text) {
+        const hay = String(text || '').toLowerCase();
+        let best = null, bestScore = 0;
+        if (!hay.trim()) return null;
         for (const rule of HSN_GST_RULES) {
-          if (rule.keywords.some((kw) => hay.includes(kw))) {
-            return rule;
+          for (const raw of rule.keywords) {
+            const kw = raw.trim();
+            const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = new RegExp(`(^|[^a-z0-9])${esc}(s|es)?(?=$|[^a-z0-9])`, 'g');
+            let m;
+            while ((m = re.exec(hay))) {
+              const score = (PRODUCT_WORDS.includes(kw) ? 100000 : 0) + kw.length * 1000 + m.index;
+              if (score > bestScore) { bestScore = score; best = rule; }
+            }
           }
         }
-        return null;
+        return best;
       }
+
+      // Item name first; web categories only when the name tells us nothing
+      function suggestIndianHsnGst(name, category) {
+        return matchHsnRule(name) || matchHsnRule(category);
+      }
+
+      let lastAutoHsn = '';
 
       function updateHsnSuggestionUI(autoApplyIfEmpty, extraKeywords) {
         const name = $('fName').value.trim();
@@ -1184,7 +1216,7 @@
         $('applyHsnSuggestionBtn').classList.remove('hidden');
         currentHsnSuggestion = rule;
         if (autoApplyIfEmpty && $('editIsNew').value === 'true') {
-          if (!$('fHsn').value.trim()) $('fHsn').value = rule.hsn;
+          if (!$('fHsn').value.trim() || $('fHsn').value === lastAutoHsn) { $('fHsn').value = rule.hsn; lastAutoHsn = rule.hsn; }
           $('fTax').value = String(rule.gst);
           if (!$('fGroup').value.trim()) $('fGroup').value = rule.group;
         }
@@ -1192,15 +1224,12 @@
         box.classList.remove('hidden');
       }
 
+      // Barcoded packs are counted as pieces; net weight (500g, 1L) stays in the name
       function inferUnitFromQuantityStr(qtyStr) {
-        const s = String(qtyStr || '').toLowerCase();
-        if (/\d*\.?\d+\s*(kg|kilo)/.test(s)) return 'kg';
-        if (/\d*\.?\d+\s*(g|gm|gram|grams)/.test(s)) return 'g';
-        if (/\d*\.?\d+\s*(l|ltr|litre|liter)/.test(s)) return 'ltr';
-        if (/\d*\.?\d+\s*(ml)/.test(s)) return 'ml';
-        if (/(box|carton)/.test(s)) return 'box';
-        if (/(pack|pouch|sachet)/.test(s)) return 'pack';
-        if (/(strip|tabs|tablets)/.test(s)) return 'strip';
+        const t = String(qtyStr || '').toLowerCase();
+        if (/\b(box|carton)\b/.test(t)) return 'box';
+        if (/\b(strip|tabs|tablets)\b/.test(t)) return 'strip';
+        if (/\b(pack|pouch|sachet)\b/.test(t)) return 'pack';
         return 'pcs';
       }
 
@@ -1225,21 +1254,28 @@
         let networkBlocked = false;
         let sawHttpResponse = false;
 
-        for (const ep of endpoints) {
+        const variants = [cleanCode];
+        if (/^\d{12}$/.test(cleanCode)) variants.push('0' + cleanCode);
+        if (/^0\d{12}$/.test(cleanCode)) variants.push(cleanCode.slice(1));
+        const attempts = [];
+        variants.forEach((v) => endpoints.forEach((ep) => {
+          const url = ep.url.replace(`/${encodeURIComponent(cleanCode)}.json`, `/${encodeURIComponent(v)}.json`);
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 7000);
+          const request = fetch(url, { mode: 'cors', signal: controller.signal })
+            .then(async (r) => ({ ok: r.ok, data: r.ok ? await r.json() : null }))
+            .finally(() => clearTimeout(timer));
+          request.catch(() => {});
+          attempts.push({ name: ep.name, request });
+        }));
+
+        for (const ep of attempts) {
           try {
-            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-            const timer = controller ? setTimeout(() => controller.abort(), 5500) : null;
-            const resp = await fetch(ep.url, {
-              method: 'GET',
-              mode: 'cors',
-              signal: controller ? controller.signal : undefined
-            });
-            if (timer) clearTimeout(timer);
+            const resp = await ep.request;
             if (seq !== lookupAbortSeq) return;
             sawHttpResponse = true;
             if (!resp.ok) continue;
-
-            const data = await resp.json();
+            const data = resp.data;
             const p = data && data.product;
             const rawName = p ? (p.product_name || p.product_name_en || p.generic_name || p.abbreviated_product_name || '') : '';
             const rawBrand = p && p.brands ? String(p.brands).split(',')[0].trim() : '';
@@ -1754,6 +1790,11 @@
         } else {
           state.queue.unshift(item);
         }
+        const barcode = item.ean || item.upc;
+        if (barcode) {
+          const keep = ['name','sku','ean','upc','group_name','unit','item_type','rate','purchase_rate','hsn_or_sac','tax_percentage','vendor_name','reorder_level'];
+          state.learned[barcode] = Object.fromEntries(keep.map((k) => [k, item[k]]));
+        }
         saveState();
         renderAll();
         showToast(`Saved "${item.name}" to Zoho POS queue`, 'success');
@@ -1949,6 +1990,7 @@
           state.catalog = JSON.parse(JSON.stringify(SAMPLE_CATALOG));
           state.catalogIsSample = true;
           state.queue = [];
+          state.learned = {};
           state.settings = Object.assign({}, DEFAULT_SETTINGS);
           saveState();
           loadSettingsUI();
@@ -2081,6 +2123,11 @@
         const code = $('fEan').value.trim() || $('fUpc').value.trim();
         if (!code) return showToast('Enter an EAN/UPC barcode first.', 'warn');
         lookupBarcodeOnline(code, true);
+      });
+      $('webSearchBtn').addEventListener('click', () => {
+        const code = $('fEan').value.trim() || $('fUpc').value.trim();
+        if (!code) return showToast('Enter a barcode first.', 'warn');
+        window.open(`https://www.google.com/search?q=${encodeURIComponent(code)}`, '_blank', 'noopener');
       });
       $('applyHsnSuggestionBtn').addEventListener('click', () => {
         if (!currentHsnSuggestion) return;
