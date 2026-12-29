@@ -60,6 +60,7 @@ function doGet(e) {
   if (pin !== SHOP_PIN) {
     return jsonOut_({ ok: false, error: 'Invalid Shop PIN' });
   }
+  if (e.parameter.lookup) return jsonOut_(lookupWeb_(String(e.parameter.lookup)));
   const { raw, summary } = ensureSheets_();
   return jsonOut_({
     ok: true,
@@ -198,4 +199,46 @@ function rebuildSummary_(raw, summary) {
   if (outRows.length) {
     summary.getRange(2, 1, outRows.length, SUMMARY_HEADERS.length).setValues(outRows);
   }
+}
+
+
+// Web-search lookup for barcodes the free databases don't have.
+// Put your key in Project Settings -> Script Properties as GEMINI_KEY (never in index.html).
+const LOOKUP_MODEL = 'gemini-3.5-flash-lite';
+const LOOKUP_DAILY_LIMIT = 150;
+
+function lookupWeb_(code) {
+  if (!/^\d{8,14}$/.test(code)) return { ok: false, error: 'Not a product barcode' };
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('bc_' + code);
+  if (hit) return { ok: true, name: hit };
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('GEMINI_KEY');
+  if (!key) return { ok: false, error: 'GEMINI_KEY not set' };
+  const day = 'n_' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyyMMdd');
+  const used = Number(props.getProperty(day) || 0);
+  if (used >= LOOKUP_DAILY_LIMIT) return { ok: false, error: 'Daily lookup limit reached' };
+  props.setProperty(day, String(used + 1));
+
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + LOOKUP_MODEL + ':generateContent', {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { 'x-goog-api-key': key },
+    muteHttpExceptions: true,
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: 'Search the web for the retail product with barcode ' + code +
+        ' (sold in India). Reply with ONLY the product name with brand and pack size, on one line. ' +
+        'Only answer if a search result shows this exact barcode. Otherwise reply NOT_FOUND. Never guess.' }] }],
+      tools: [{ google_search: {} }]
+    })
+  });
+  if (res.getResponseCode() !== 200) return { ok: false, error: 'Gemini error ' + res.getResponseCode() };
+  const c = (JSON.parse(res.getContentText()).candidates || [])[0] || {};
+  const name = ((c.content && c.content.parts) || []).map(function (p) { return p.text || ''; }).join('').trim();
+  const searched = c.groundingMetadata && (c.groundingMetadata.groundingChunks || []).length;
+  if (!searched || !name || /NOT_FOUND/i.test(name) || name.length > 120 || name.indexOf('\n') >= 0) {
+    return { ok: false, error: 'Not found on the web' };
+  }
+  cache.put('bc_' + code, name, 21600);
+  return { ok: true, name: name };
 }
