@@ -1071,6 +1071,31 @@
       // Comprehensive Indian HSN / GST 2.0 suggestion dictionary (effective Sept 22, 2025)
       // Ordered from more specific to broader keywords so exact matches win first.
       const HSN_GST_RULES = [
+        { hsn: '3405', gst: 18, label: 'Car care products', keywords: ['car shampoo','car wash','car polish'] },
+        { hsn: '8703', gst: 18, label: "Car (small 18%; larger/SUV 40%, electric 5%: verify)", keywords: ["car", "automobile", "vehicle", "maruti", "hyundai", "sedan", "hatchback", "suv", "jeep"] },
+        { hsn: '8711', gst: 18, label: "Two-wheeler (up to 350cc 18%, above 40%)", keywords: ["motorcycle", "motorbike", "bike", "scooter", "scooty", "two wheeler"] },
+        { hsn: '8712', gst: 5, label: "Bicycle", keywords: ["bicycle", "cycle"] },
+        { hsn: '8701', gst: 5, label: "Tractor", keywords: ["tractor"] },
+        { hsn: '8704', gst: 18, label: "Goods vehicle", keywords: ["truck", "lorry", "pickup van", "goods carrier"] },
+        { hsn: '8708', gst: 18, label: "Vehicle parts / accessories (verify HSN)", keywords: ["spare part", "auto part", "car accessory", "car accessories", "car cover", "seat cover", "car mat", "brake pad", "clutch plate", "bumper"] },
+        { hsn: '4011', gst: 18, label: "Tyres", keywords: ["tyre", "tire"] },
+        { hsn: '8507', gst: 18, label: "Batteries (vehicle / inverter)", keywords: ["car battery", "bike battery", "inverter battery"] },
+        { hsn: '2710', gst: 18, label: "Lubricants", keywords: ["engine oil", "gear oil", "brake oil", "lubricant", "grease"] },
+        { hsn: '8517', gst: 18, label: "Mobile phone", keywords: ["mobile phone", "smartphone", "mobile", "iphone"] },
+        { hsn: '8471', gst: 18, label: "Computer / laptop", keywords: ["laptop", "computer", "desktop"] },
+        { hsn: '8528', gst: 18, label: "TV / monitor", keywords: ["television", "tv", "monitor"] },
+        { hsn: '8418', gst: 18, label: "Refrigerator", keywords: ["refrigerator", "fridge", "freezer"] },
+        { hsn: '8450', gst: 18, label: "Washing machine", keywords: ["washing machine"] },
+        { hsn: '8415', gst: 18, label: "Air conditioner", keywords: ["air conditioner", "split ac"] },
+        { hsn: '8414', gst: 18, label: "Fan", keywords: ["ceiling fan", "table fan", "pedestal fan", "exhaust fan"] },
+        { hsn: '9403', gst: 18, label: "Furniture", keywords: ["furniture", "chair", "dining table", "study table", "office table", "sofa", "almirah", "cupboard"] },
+        { hsn: '6403', gst: 5, label: "Footwear (up to Rs 2,500; above 18%)", keywords: ["shoe", "sandal", "chappal", "slipper", "footwear"] },
+        { hsn: '6203', gst: 5, label: "Garments (up to Rs 2,500; above 18%: verify HSN)", keywords: ["shirt", "t-shirt", "pant", "trouser", "jeans", "churidar", "kurta", "saree", "garment"] },
+        { hsn: '9503', gst: 5, label: "Toys", keywords: ["toy", "toy car", "doll"] },
+        { hsn: '2523', gst: 18, label: "Cement", keywords: ["cement"] },
+        { hsn: '3209', gst: 18, label: "Paint", keywords: ["paint"] },
+        { hsn: '9102', gst: 18, label: "Wrist watch", keywords: ["wrist watch", "watch"] },
+        { hsn: '4202', gst: 18, label: "Bags / luggage", keywords: ["school bag", "handbag", "backpack", "luggage", "suitcase"] },
         // Dairy & Eggs
         { keywords: ['condensed milk', 'milkmaid', 'milk powder', 'whitener'], hsn: '0402', gst: 5, group: 'Dairy', unit: 'pack', label: 'Condensed Milk / Milk Powder' },
         { keywords: ['butter', 'amul butter', 'margarine'], hsn: '0405', gst: 5, group: 'Dairy', unit: 'pack', label: 'Butter (GST 2.0)' },
@@ -1169,7 +1194,7 @@
       let currentHsnSuggestion = null;
       let lookupAbortSeq = 0;
 
-      const PRODUCT_WORDS = ['biscuit','cookie','cracker','rusk','cake','soap','shampoo','conditioner','toothpaste','toothbrush','tooth brush','noodle','pasta','vermicelli','chips','detergent','washing powder','dishwash','ice cream','bread','hair oil','body wash','face wash','hand wash','handwash'];
+      const PRODUCT_WORDS = ['car shampoo','car wash','car polish','biscuit','cookie','cracker','rusk','cake','soap','shampoo','conditioner','toothpaste','toothbrush','tooth brush','noodle','pasta','vermicelli','chips','detergent','washing powder','dishwash','ice cream','bread','hair oil','body wash','face wash','hand wash','handwash'];
 
       function matchHsnRule(text) {
         const hay = String(text || '').toLowerCase();
