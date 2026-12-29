@@ -60,6 +60,7 @@ function doGet(e) {
   if (pin !== SHOP_PIN) {
     return jsonOut_({ ok: false, error: 'Invalid Shop PIN' });
   }
+  if (e.parameter.hsn) return jsonOut_(suggestHsn_(String(e.parameter.hsn)));
   if (e.parameter.lookup) return jsonOut_(lookupWeb_(String(e.parameter.lookup)));
   const { raw, summary } = ensureSheets_();
   return jsonOut_({
@@ -241,4 +242,38 @@ function lookupWeb_(code) {
   }
   cache.put('bc_' + code, name, 21600);
   return { ok: true, name: name };
+}
+
+// AI HSN suggestion when the app's own list has no match
+function suggestHsn_(item) {
+  item = item.trim().slice(0, 100);
+  const cache = CacheService.getScriptCache();
+  const ck = 'h_' + Utilities.base64EncodeWebSafe(item.toLowerCase(), Utilities.Charset.UTF_8).slice(0, 240);
+  const hit = cache.get(ck);
+  if (hit) return JSON.parse(hit);
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('GEMINI_KEY');
+  if (!key) return { ok: false, error: 'GEMINI_KEY not set' };
+  const day = 'n_' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyyMMdd');
+  const used = Number(props.getProperty(day) || 0);
+  if (used >= LOOKUP_DAILY_LIMIT) return { ok: false, error: 'Daily lookup limit reached' };
+  props.setProperty(day, String(used + 1));
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + LOOKUP_MODEL + ':generateContent', {
+    method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': key }, muteHttpExceptions: true,
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: 'Indian GST (rates from 22 September 2025: 0, 5, 18 or 40; the 12 and 28 slabs no longer apply to most goods). ' +
+        'For the retail item "' + item + '", reply only JSON {"hsn":"4 digit code","gst":number}. If unsure, reply {"hsn":""}.' }] }],
+      generationConfig: { responseMimeType: 'application/json' }
+    })
+  });
+  if (res.getResponseCode() !== 200) return { ok: false, error: 'Gemini error ' + res.getResponseCode() };
+  try {
+    const d = JSON.parse(JSON.parse(res.getContentText()).candidates[0].content.parts[0].text);
+    if (!/^\d{4,8}$/.test(d.hsn) || [0, 5, 18, 40].indexOf(d.gst) < 0) return { ok: false };
+    const out = { ok: true, hsn: d.hsn, gst: d.gst };
+    cache.put(ck, JSON.stringify(out), 21600);
+    return out;
+  } catch (err) {
+    return { ok: false };
+  }
 }
